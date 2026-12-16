@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en-GB"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Droid Tycoon Rarity Alerts: Droid Watch Setup | Danksy DroidOps</title>
+<meta name="description" content="Set up Droid Watch on Windows to hear alerts for the droid rarities and variants you choose in Fortnite Droid Tycoon. Includes screenshots and troubleshooting.">
+<link rel="canonical" href="https://dava2k7.github.io/Droid-Tycoon-DroidOps/droid-tycoon-rarity-alerts.html">
+<style>
+:root{color-scheme:dark;--bg:#101116;--panel:#171922;--text:#f5f5fa;--muted:#c1c4d2;--accent:#ff788b;--border:#343845}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:1rem/1.65 system-ui,sans-serif}main,footer{width:min(100% - 2.25rem,70rem);margin:auto}a{color:var(--accent);text-underline-offset:.2em}a:focus-visible{outline:2px solid white;outline-offset:4px}.hero{padding:4rem 0 2.25rem;border-bottom:1px solid var(--border)}.eyebrow{font-weight:750;color:var(--accent);letter-spacing:.1em;text-transform:uppercase;font-size:.875rem}h1{font-size:clamp(2.35rem,6vw,4.65rem);line-height:1.03;letter-spacing:-.065em;max-width:15ch;margin:.65rem 0 1rem}h2{font-size:clamp(1.55rem,3vw,2.1rem);line-height:1.15;letter-spacing:-.025em;margin:0 0 1rem}p{margin:.5rem 0 1rem}p,li,figcaption{color:var(--muted)}strong{color:var(--text)}.lead{max-width:62ch;font-size:1.15rem}section{padding:2.3rem 0;border-bottom:1px solid var(--border)}.grid{display:grid;grid-template-columns:1fr 1.15fr;gap:2rem;align-items:start}ol{padding-left:1.5rem;margin:0}li{padding:.25rem 0 .6rem}li::marker{font-weight:700;color:var(--accent)}figure{margin:0}figure img{display:block;width:100%;height:auto;border:1px solid var(--border);border-radius:.75rem;background:var(--panel)}figcaption{margin-top:.6rem;font-size:.9rem}.note{background:var(--panel);border:1px solid var(--border);border-radius:.75rem;padding:1rem 1.15rem;margin:1.2rem 0}.note p:last-child{margin-bottom:0}dl{margin:0}dt{font-weight:750;margin-top:1rem}dd{margin:.25rem 0 0;color:var(--muted)}footer{padding:1.6rem 0 3rem;font-size:.9rem}@media(max-width:760px){.grid{grid-template-columns:1fr;gap:1.2rem}.hero{padding-top:2.75rem}}
+</style></head><body><main>
+<header class="hero"><div class="eyebrow">Danksy DroidOps · Windows setup guide</div><h1>Droid Tycoon rarity alerts</h1>
+<p class="lead">Droid Watch reads the visible Sandcrawler notification and plays an alert only for the rarities and variants you choose. Here’s how to set up the watch area and check that you can hear it.</p>
+<p><a href="https://dava2k7.github.io/Droid-Tycoon-DroidOps/">DroidOps project page</a> · <a href="https://github.com/Dava2k7/Droid-Tycoon-DroidOps/releases/tag/v1.0.54">v1.0.54 release notes</a></p></header>
+<section aria-labelledby="before"><h2 id="before">Before you start</h2>
+<p>This guide covers Droid Watch in the v1.0.54 Windows test release. Get the installer only from the project’s GitHub release. It’s unsigned; compare its SHA-256 checksum with the one listed beside the installer, and don’t turn off Windows security.</p>
+<div class="note"><p>The installer also bundles a virtual controller driver, and this release includes optional gameplay automation. This guide covers alerts only. <a href="https://legal.epicgames.com/epicgames/tos?eulaKey=epicgames_tos_EU">Epic’s terms</a> prohibit bot software that automates gameplay; leave those features off.</p></div>
+</section>
+<section aria-labelledby="setup" class="grid"><div><h2 id="setup">Set up Droid Watch</h2><ol>
+<li>Open <strong>Droid Watch</strong> and choose <strong>Set Notification Window</strong>.</li>
+<li>Switch to Fortnite before the four-second countdown ends. Select a tight rectangle around the whole Sandcrawler notification, including the droid name, variant and rarity.</li>
+<li>Tick the exact variant and rarity combinations you want to hear.</li>
+<li>Choose <strong>Test Alert</strong> to check the sound, then select <strong>Start Watching</strong>. Use the same Droid Watch window to stop it.</li>
+</ol></div><figure><img src="images/droid-watch.png" alt="Droid Watch settings showing the notification area controls and the variant and rarity filters"><figcaption>Actual Droid Watch interface, captured from the app. Windows fonts and borders may look slightly different.</figcaption></figure></section>
+<section aria-labelledby="fix"><h2 id="fix">If an alert doesn’t fire</h2><dl>
+<dt>Fortnite is minimised or covered.</dt><dd>Keep the watched area visible. The app can’t recognise a notification it can’t see.</dd>
+<dt>The notification is visible, but there’s no alert.</dt><dd>Redo the crop so both the rarity and variant fit, and check that the exact combination is ticked. An incomplete label won’t trigger a generic alert.</dd>
+<dt>The watch status says Delayed.</dt><dd>Try a smaller crop around the notification, without cutting off its labels.</dd>
+<dt>The whole PC restarts.</dt><dd>Leave Droid Watch off and check the project’s <a href="https://github.com/Dava2k7/Droid-Tycoon-DroidOps/blob/main/docs/RESTART_DIAGNOSTICS.md">restart diagnostics</a>.</dd></dl></section>
+</main><footer>Independent fan-made project. Not affiliated with Epic Games, Fortnite, Lucasfilm or FOAD. <a href="https://github.com/Dava2k7/Droid-Tycoon-DroidOps/blob/main/docs/USER_GUIDE.md">Full user guide</a></footer></body></html>
