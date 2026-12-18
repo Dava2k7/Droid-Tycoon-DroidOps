@@ -6,6 +6,8 @@ DroidOps is my Windows companion app for Droid Tycoon. It brings Droid Watch rar
 
 ![Danksy DroidOps dashboard with the new Credit Target button](docs/assets/droidops-1.0.55-dashboard.png)
 
+[Watch the 45-second Credit Target walkthrough](https://dava2k7.github.io/Droid-Tycoon-DroidOps/#video)
+
 ## Download and install
 
 Open this repository's **Releases** section and download **Danksy_DroidOps_1.0.55_Windows_Setup.exe** from the release assets. Run it, follow Setup, and restart Windows if prompted. Then open DroidOps from the desktop or Start menu.
