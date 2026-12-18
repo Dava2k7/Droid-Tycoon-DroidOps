@@ -1,10 +1,10 @@
 # Droid Tycoon - DroidOps by Danksy
 
-DroidOps is my Windows companion app for Droid Tycoon. It brings Droid Watch, Auto Scrap and the CB-23 mission loop into one compact desktop window.
+DroidOps is my Windows companion app for Droid Tycoon. It brings Droid Watch rarity alerts, Credit Target, Auto Scrap and the CB-23 mission loop into one desktop window.
 
 **Current version: 1.0.55 · Work In Progress · MIT open source**
 
-![Danksy DroidOps main window](docs/images/droidops.png)
+![Danksy DroidOps dashboard with the new Credit Target button](docs/assets/droidops-1.0.55-dashboard.png)
 
 ## Download and install
 
@@ -19,7 +19,8 @@ GitHub's **Source code** downloads are for the source project. Choose the **Wind
 ## What it does
 
 - **Droid Watch:** watch a selected Sandcrawler notification area and announce the exact variant and rarity you have ticked.
-- **Auto Scrap:** repeat a selected controller input with saved interval and pulse settings.
+- **Credit Target:** preview your displayed balance and set a credit goal, with optional PC shutdown.
+- **Auto Scrap:** repeat a selected controller input with saved interval and pulse settings. The Playtime Reward check pauses optional nudges when a claim is available or the timer can't be read.
 - **CB-23 Loop:** run the saved mission sequence, with adjustable camera timing and a separate left-turn test.
 - **Session history:** see the alerts detected since opening the app.
 - **Compact interface:** a fixed window, personalised droid artwork and clear access to the main controls.
@@ -28,6 +29,8 @@ GitHub's **Source code** downloads are for the source project. Choose the **Wind
 
 - **Credit Target:** Preview the on-screen credit balance and set a target in whole credits, K, M, B, T, Qa or Qt. No controller connection is needed. Optional PC shutdown is off by default; if explicitly armed, it gives a cancellable 60-second countdown when repeated readings meet the target. Save your work before arming it. It reads the rounded balance shown by the game, not hidden digits.
 - **Auto Scrap Playtime Reward check:** Optional nudges now pause if the reward is ready to claim or the timer can't be read. Claiming the reward is manual.
+
+![Credit Target showing an example balance and shutdown off](docs/assets/droidops-1.0.55-credit-target.png)
 
 [1.0.55 release notes](docs/RELEASE_NOTES_1.0.55.md)
 
