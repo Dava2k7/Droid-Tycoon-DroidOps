@@ -14,6 +14,8 @@ import sys
 import tempfile
 import time
 
+from .resources import asset_path
+
 
 def _child_probe(q):
     q.put(("ready", os.getpid()))
@@ -48,7 +50,7 @@ def run_self_check(report_path=None, *, desktop=True):
             )
 
     def assets():
-        root = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent)) / "assets"
+        root = asset_path("")
         mandatory = [
             "app.ico",
             "hero_droid.png",
@@ -81,9 +83,7 @@ def run_self_check(report_path=None, *, desktop=True):
         from PIL import Image, ImageDraw, ImageFont
         from tesserocr import PyTessBaseAPI, PSM, OEM
 
-        root = (
-            Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent)) / "assets" / "tessdata"
-        )
+        root = asset_path("tessdata")
         canvas = Image.new("RGB", (700, 160), "white")
         painter = ImageDraw.Draw(canvas)
         painter.text(
@@ -188,9 +188,9 @@ def run_self_check(report_path=None, *, desktop=True):
                 raise RuntimeError("Unexpected application title")
             if not window.watch_btn or "DROID WATCH" not in window.watch_btn.text():
                 raise RuntimeError("Watch Droid control failed to initialise")
-            if not window.cb23_btn or not window.start_btn:
-                raise RuntimeError("CB-23 / Auto Scrap controls unavailable")
-            return "DroidOps GUI and all three primary controls initialised"
+            if not window.cb23_btn or not window.start_btn or not window.credit_btn:
+                raise RuntimeError("CB-23, Auto Scrap or Credit Target controls unavailable")
+            return "DroidOps GUI and all four primary controls initialised"
         finally:
             window.close()
             qt.processEvents()

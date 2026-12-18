@@ -17,6 +17,22 @@ Choose a controller input, then set **Interval / ms** and **Pulse / ms**. Interv
 
 Click the number, type your value and press Enter. Pulse must be shorter than interval. These values are saved between launches. Stop controller automation before changing them. **Test Input** sends one pulse. **Auto Scrap** starts repetition. **Stop** or **F8** stops controller automation.
 
+Auto Scrap checks the lower-left Playtime Reward panel automatically. Once the timer ticks down, the stick can nudge at most once every 15 seconds. **Claim**, zero, a missing panel or an unreadable timer pauses movement only. Auto Scrap continues sending the selected input. Leave the panel visible and claim the reward yourself. A new downward tick enables movement again. Droid Watch does not need to be running.
+
+## Credit Target
+
+Open **Credit Target** for a live preview. Check that the balance matches the white number beside the gold credit icon. Keep that part of the Fortnite window visible. The green multiplier, other resources and offline earnings are excluded. Credit Target works independently of Auto Scrap and Droid Watch.
+
+The **Live game balance** should show a number and a small picture of the same amount. If you see **Credit area covered**, move other windows away from the lower left. If you see **Digits unclear**, check the thumbnail for missing or obscured digits. For **Blank game capture**, try windowed fullscreen. An armed target needs a valid reading before it can count down.
+
+Enter a positive number and select a unit. Each step is 1,000 times larger. Choose **Credits** for a whole amount, **K** for thousand, **M** for million, **B** for billion, **T** for trillion, **Qa** for quadrillion or **Qt** for quintillion. For a target of **1.19 Qt**, both **1.19 Qt** and **1.20 Qt** qualify.
+
+For 1.7 million, enter **1.7** and choose **M – Million**. You can also paste **1.7M**, **1.7 million** or **1,700,000 credits**. A typed unit overrides the dropdown when you finish editing. Check the full credit total underneath before arming. Abbreviated amounts accept up to two decimal places. DroidOps compares the displayed balance, which may be rounded by the game. A higher value also qualifies.
+
+Save your work before choosing **Arm PC shutdown**. If the balance is already high enough the countdown can start immediately after verification. Select **Watch in background** to hide the panel. Closing it with X or Escape disarms the target. Three consecutive qualifying readings start a 60-second warning. If the balance drops below target or becomes unreadable, the warning resets and scanning continues. A stalled scanner cancels a pending shutdown.
+
+**Cancel shutdown** leaves Auto Scrap running. **Stop** or **F8** cancels shutdown and stops controller automation. Closing DroidOps cancels the target. Nothing is armed on the next launch. After the warning, a fresh qualifying reading requests a normal Windows shutdown. Applications with unsaved work can block shutdown. Screen recognition can be wrong, especially after game interface changes.
+
 ## Droid Watch
 
 1. Open **Droid Watch** and choose **Set Notification Window**.

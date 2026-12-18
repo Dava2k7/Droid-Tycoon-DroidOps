@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.55
+
+- Added Credit Target with live preview, selectable units and optional, explicitly armed PC shutdown.
+- Added the Auto Scrap Playtime Reward timer check. Ready-to-claim and unreadable states pause nudging; claims remain manual.
+- Updated the user guide and privacy notes.
+
 ## 1.0.54 (Windows testing release)
 
 - Change the hidden creator credit to “Created by Dane V”.

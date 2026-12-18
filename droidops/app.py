@@ -54,13 +54,11 @@ from PySide6.QtWidgets import (
 if os.name != "nt":
     raise SystemExit("This application requires Windows.")
 
-try:
-    import ctypes
-    import vgamepad as vg
-except Exception as exc:
-    raise SystemExit(f"Unable to load the virtual-controller component: {exc}") from exc
+import ctypes
 
 from .droid_alert import DroidAlert
+from .playtime_reward import RewardNudge
+from .credit_dialog import CreditDialog
 from .cb23_turn import run_right_stick_turn
 from .xinput_status import TurnObservation
 from .resources import asset_path
@@ -116,22 +114,25 @@ CONTROLS = [
     "Left Stick Click",
     "Right Stick Click",
 ]
-BUTTON_MAP = {
-    "A": vg.XUSB_BUTTON.XUSB_GAMEPAD_A,
-    "B": vg.XUSB_BUTTON.XUSB_GAMEPAD_B,
-    "X": vg.XUSB_BUTTON.XUSB_GAMEPAD_X,
-    "Y": vg.XUSB_BUTTON.XUSB_GAMEPAD_Y,
-    "Left Bumper": vg.XUSB_BUTTON.XUSB_GAMEPAD_LEFT_SHOULDER,
-    "Right Bumper": vg.XUSB_BUTTON.XUSB_GAMEPAD_RIGHT_SHOULDER,
-    "D-Pad Up": vg.XUSB_BUTTON.XUSB_GAMEPAD_DPAD_UP,
-    "D-Pad Down": vg.XUSB_BUTTON.XUSB_GAMEPAD_DPAD_DOWN,
-    "D-Pad Left": vg.XUSB_BUTTON.XUSB_GAMEPAD_DPAD_LEFT,
-    "D-Pad Right": vg.XUSB_BUTTON.XUSB_GAMEPAD_DPAD_RIGHT,
-    "Start": vg.XUSB_BUTTON.XUSB_GAMEPAD_START,
-    "Back": vg.XUSB_BUTTON.XUSB_GAMEPAD_BACK,
-    "Left Stick Click": vg.XUSB_BUTTON.XUSB_GAMEPAD_LEFT_THUMB,
-    "Right Stick Click": vg.XUSB_BUTTON.XUSB_GAMEPAD_RIGHT_THUMB,
-}
+
+
+def controller_buttons(vg):
+    return {
+        "A": vg.XUSB_BUTTON.XUSB_GAMEPAD_A,
+        "B": vg.XUSB_BUTTON.XUSB_GAMEPAD_B,
+        "X": vg.XUSB_BUTTON.XUSB_GAMEPAD_X,
+        "Y": vg.XUSB_BUTTON.XUSB_GAMEPAD_Y,
+        "Left Bumper": vg.XUSB_BUTTON.XUSB_GAMEPAD_LEFT_SHOULDER,
+        "Right Bumper": vg.XUSB_BUTTON.XUSB_GAMEPAD_RIGHT_SHOULDER,
+        "D-Pad Up": vg.XUSB_BUTTON.XUSB_GAMEPAD_DPAD_UP,
+        "D-Pad Down": vg.XUSB_BUTTON.XUSB_GAMEPAD_DPAD_DOWN,
+        "D-Pad Left": vg.XUSB_BUTTON.XUSB_GAMEPAD_DPAD_LEFT,
+        "D-Pad Right": vg.XUSB_BUTTON.XUSB_GAMEPAD_DPAD_RIGHT,
+        "Start": vg.XUSB_BUTTON.XUSB_GAMEPAD_START,
+        "Back": vg.XUSB_BUTTON.XUSB_GAMEPAD_BACK,
+        "Left Stick Click": vg.XUSB_BUTTON.XUSB_GAMEPAD_LEFT_THUMB,
+        "Right Stick Click": vg.XUSB_BUTTON.XUSB_GAMEPAD_RIGHT_THUMB,
+    }
 
 
 def resource(name):
@@ -1666,13 +1667,27 @@ class Clicker(QMainWindow):
         self.watch_btn.clicked.connect(self.droid_alert.configure)
         self.droid_alert.state_changed.connect(self.update_alarm_button)
         self.start_btn = GlossButton("▶   AUTO SCRAP", "primary")
+        self.start_btn.setToolTip(
+            "Repeat the selected input. Nudge only while Playtime Reward is counting down."
+        )
         self.start_btn.clicked.connect(self.start)
+        self.credit_btn = GlossButton("CREDIT TARGET", "secondary")
+        self.credit_btn.setToolTip("Preview your balance or arm PC shutdown at a credit target")
+        self.credit_dialog = CreditDialog(self)
+        self.credit_dialog.state_changed.connect(self.credit_state)
+        self.credit_btn.clicked.connect(self.credit_dialog.open_panel)
         self.cb23_btn = GlossButton("CB-23 LOOP", "secondary")
         self.cb23_btn.clicked.connect(self.configure_cb23)
         self.stop_btn = GlossButton("■   STOP", "danger")
         self.stop_btn.setEnabled(False)
         self.stop_btn.clicked.connect(self.stop)
-        for button in (self.watch_btn, self.start_btn, self.cb23_btn, self.stop_btn):
+        for button in (
+            self.watch_btn,
+            self.start_btn,
+            self.credit_btn,
+            self.cb23_btn,
+            self.stop_btn,
+        ):
             actions.addWidget(button, 1)
         body.addLayout(right, 1)
         outer.addLayout(body, 1)
@@ -1856,7 +1871,13 @@ class Clicker(QMainWindow):
         self.right_layout.invalidate()
         self.actions_layout.setSpacing(round(9 + 12 * t))
         self.footer_bar.setFixedHeight(round(30 + 43 * t))
-        for button in (self.watch_btn, self.start_btn, self.cb23_btn, self.stop_btn):
+        for button in (
+            self.watch_btn,
+            self.start_btn,
+            self.credit_btn,
+            self.cb23_btn,
+            self.stop_btn,
+        ):
             button.setFixedHeight(round(40 + 63 * t))
         self.connect_btn.setFixedSize(round(126 + 172 * t), round(43 + 40 * t))
         self.control.setFixedHeight(round(43 + 63 * t))
@@ -1873,6 +1894,7 @@ class Clicker(QMainWindow):
         for button in (
             self.watch_btn,
             self.start_btn,
+            self.credit_btn,
             self.cb23_btn,
             self.stop_btn,
             self.connect_btn,
@@ -2016,6 +2038,10 @@ class Clicker(QMainWindow):
             return True
         try:
             with self.pad_lock:
+                # Credit Target reads the HUD without needing a controller driver.
+                import vgamepad as vg
+
+                self.button_map = controller_buttons(vg)
                 pad = vg.VX360Gamepad()
                 pad.reset()
                 pad.update()
@@ -2054,7 +2080,7 @@ class Clicker(QMainWindow):
         elif control == "Left Trigger":
             self.pad.left_trigger(value=255)
         else:
-            self.pad.press_button(button=BUTTON_MAP[control])
+            self.pad.press_button(button=self.button_map[control])
         self.pad.update()
 
     def release(self, control):
@@ -2063,7 +2089,7 @@ class Clicker(QMainWindow):
         elif control == "Left Trigger":
             self.pad.left_trigger(value=0)
         else:
-            self.pad.release_button(button=BUTTON_MAP[control])
+            self.pad.release_button(button=self.button_map[control])
         self.pad.update()
 
     def move_stick(self, vertical):
@@ -2487,16 +2513,14 @@ class Clicker(QMainWindow):
         count = 0
         next_tick = time.perf_counter()
         reason = "Stopped"
-        next_nudge = next_tick
+        reward = RewardNudge(is_fortnite_window)
         try:
+            reward.start()
             while not self.stop_event.is_set():
-                now = time.perf_counter()
-                nudge = now >= next_nudge
+                nudge = reward.due(time.monotonic(), NUDGE_INTERVAL)
                 self.pulse_once(control, duration, nudge=nudge)
                 if self.stop_event.is_set():
                     break
-                if nudge:
-                    next_nudge = now + NUDGE_INTERVAL
                 count += 1
                 if count == 1 or count % 5 == 0:
                     self.events.count.emit(count)
@@ -2510,6 +2534,7 @@ class Clicker(QMainWindow):
             reason = "Pulse failed"
             self.events.error.emit(str(exc))
         finally:
+            reward.close()
             try:
                 with self.pad_lock:
                     self.pad.reset()
@@ -2671,7 +2696,15 @@ class Clicker(QMainWindow):
         root.addLayout(close_row)
         guide.exec()
 
+    def credit_state(self, armed, caption):
+        self.credit_btn.setText(caption)
+        self.credit_btn.role = "danger" if armed else "secondary"
+        self.credit_btn.update()
+        self.stop_btn.setEnabled(self.running or armed)
+
     def stop(self):
+        if self.credit_dialog.target:
+            self.credit_dialog.cancel()
         self.stop_event.set()
         self.mono.set_running(False)
         if self.running:
@@ -2702,7 +2735,7 @@ class Clicker(QMainWindow):
             self.detail.setText("Controller connected and ready for another session.")
         self.start_btn.setEnabled(True)
         self.input_test_btn.setEnabled(True)
-        self.stop_btn.setEnabled(False)
+        self.stop_btn.setEnabled(self.credit_dialog.target is not None)
         self.cb23_btn.setEnabled(True)
         self.control.setEnabled(True)
         self.interval.setEnabled(True)
@@ -2733,6 +2766,7 @@ class Clicker(QMainWindow):
 
     def closeEvent(self, event):
         self.hotkey_timer.stop()
+        self.credit_dialog.reject()
         self.stop_event.set()
         self.droid_alert.shutdown()
         self._gui_lag_timer.stop()

@@ -2,17 +2,17 @@
 
 DroidOps is my Windows companion app for Droid Tycoon. It brings Droid Watch, Auto Scrap and the CB-23 mission loop into one compact desktop window.
 
-**Current version: 1.0.54 · Work In Progress · MIT open source**
+**Current version: 1.0.55 · Work In Progress · MIT open source**
 
 ![Danksy DroidOps main window](docs/images/droidops.png)
 
 ## Download and install
 
-Open this repository's **Releases** section and download **Danksy_DroidOps_1.0.54_Windows_Setup.exe** from the release assets. Run it, follow Setup, and restart Windows if prompted. Then open DroidOps from the desktop or Start menu.
+Open this repository's **Releases** section and download **Danksy_DroidOps_1.0.55_Windows_Setup.exe** from the release assets. Run it, follow Setup, and restart Windows if prompted. Then open DroidOps from the desktop or Start menu.
 
 Setup includes its own Python runtime, application libraries, OCR models, voices, alarms and artwork. It installs the bundled ViGEmBus virtual Xbox controller driver if it is missing. You do not need to install Python, run a BAT file or download dependencies separately to use the installed app.
 
-GitHub's **Source code** downloads are for the source project. Choose the **Windows_Setup.exe** asset to install the program. The installer will appear in Releases after I publish it.
+GitHub's **Source code** downloads are for the source project. Choose the **Windows_Setup.exe** asset to install the program. The previous installer remains available in earlier releases.
 
 **Requirements:** an Intel/AMD 64-bit Windows 10 or Windows 11 PC, administrator access for Setup, and enough usable screen space for the fixed 1080 × 780 window at your Windows display scaling. Windows on ARM, macOS and Linux are not supported app targets. The watcher needs the game's notification area to remain visible.
 
@@ -23,6 +23,13 @@ GitHub's **Source code** downloads are for the source project. Choose the **Wind
 - **CB-23 Loop:** run the saved mission sequence, with adjustable camera timing and a separate left-turn test.
 - **Session history:** see the alerts detected since opening the app.
 - **Compact interface:** a fixed window, personalised droid artwork and clear access to the main controls.
+
+## What's new in 1.0.55
+
+- **Credit Target:** Preview the on-screen credit balance and set a target in whole credits, K, M, B, T, Qa or Qt. No controller connection is needed. Optional PC shutdown is off by default; if explicitly armed, it gives a cancellable 60-second countdown when repeated readings meet the target. Save your work before arming it. It reads the rounded balance shown by the game, not hidden digits.
+- **Auto Scrap Playtime Reward check:** Optional nudges now pause if the reward is ready to claim or the timer can't be read. Claiming the reward is manual.
+
+[1.0.55 release notes](docs/RELEASE_NOTES_1.0.55.md)
 
 ## Droid Watch
 
@@ -61,7 +68,7 @@ Scroll to the Releases section on the right-hand side of this GitHub repository 
 
 ## Testing status
 
-This is a testing release. The source tests, rendered interface checks and installer archive checks have passed locally. The prepared GitHub workflow still needs its first run. Windows installation, live screen capture and Fortnite camera response need checking on an actual Windows PC. [Checks and limits](docs/REVIEW.md).
+The automated source tests were run on Windows, including simulated Credit Target and shutdown checks. Live Fortnite capture, controller behaviour and a real shutdown were not tested for 1.0.55. [Checks and limits](docs/REVIEW.md).
 
 A full-PC restart has been reported on one machine and its cause is unresolved. If that happens, leave Droid Watch off on that PC and use the included read-only diagnostic collector. [Restart checks](docs/RESTART_DIAGNOSTICS.md).
 
