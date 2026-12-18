@@ -1,8 +1,8 @@
 # Droid Tycoon - DroidOps by Danksy
 
-DroidOps is my Windows companion app for Droid Tycoon. It brings Droid Watch rarity alerts, Credit Target, Auto Scrap and the CB-23 mission loop into one desktop window.
+DroidOps is my Windows companion app for Droid Tycoon. It brings Droid Watch rarity alerts, Drop Timers, Credit Target, Auto Scrap and the CB-23 mission loop into one desktop window.
 
-**Current version: 1.0.55 · Work In Progress · MIT open source**
+**Current version: 1.0.56 · Work In Progress · MIT open source**
 
 ![Danksy DroidOps dashboard with the new Credit Target button](docs/assets/droidops-1.0.55-dashboard.png)
 
@@ -10,7 +10,7 @@ DroidOps is my Windows companion app for Droid Tycoon. It brings Droid Watch rar
 
 ## Download and install
 
-Open this repository's **Releases** section and download **Danksy_DroidOps_1.0.55_Windows_Setup.exe** from the release assets. Run it, follow Setup, and restart Windows if prompted. Then open DroidOps from the desktop or Start menu.
+Open this repository's **Releases** section and download **Danksy_DroidOps_1.0.56_Windows_Setup.exe** from the release assets. Run it, follow Setup, and restart Windows if prompted. Then open DroidOps from the desktop or Start menu.
 
 Setup includes its own Python runtime, application libraries, OCR models, voices, alarms and artwork. It installs the bundled ViGEmBus virtual Xbox controller driver if it is missing. You do not need to install Python, run a BAT file or download dependencies separately to use the installed app.
 
@@ -21,6 +21,7 @@ GitHub's **Source code** downloads are for the source project. Choose the **Wind
 ## What it does
 
 - **Droid Watch:** watch a selected Sandcrawler notification area and announce the exact variant and rarity you have ticked.
+- **Drop Timers:** watch the scheduled Kyber, Mythic and Stellar countdowns, even when Fortnite is out of focus.
 - **Credit Target:** preview your displayed balance and set a credit goal, with optional PC shutdown.
 - **Auto Scrap:** repeat a selected controller input with saved interval and pulse settings. The Playtime Reward check pauses optional nudges when a claim is available or the timer can't be read.
 - **CB-23 Loop:** run the saved mission sequence, with adjustable camera timing and a separate left-turn test.
@@ -93,6 +94,21 @@ Open a feature for the steps. See the [full user guide](docs/USER_GUIDE.md) for 
 </ol>
 
 </details>
+
+<details><summary><strong>Drop Timers</strong></summary>
+<ol>
+<li>Open <strong>Drop Timers</strong>, tick <strong>Keep drop timer overlay visible (even outside Fortnite)</strong> and select <strong>Save</strong>.</li>
+<li>Keep the default UTC schedule or change it and adjust the position. The countdowns keep showing when you Alt+Tab or minimise Fortnite.</li>
+</ol>
+</details>
+
+## What's new in 1.0.56
+
+Drop Timers adds an optional click-through countdown strip for Kyber, Mythic and Stellar. It counts down to the scheduled time using your PC's clock; it does not detect live spawns.
+
+![DroidOps Drop Timers showing Kyber, Mythic and Stellar countdowns](docs/assets/droidops-drop-timers.png)
+
+[1.0.56 release notes](docs/RELEASE_NOTES_1.0.56.md)
 
 ## What's new in 1.0.55
 

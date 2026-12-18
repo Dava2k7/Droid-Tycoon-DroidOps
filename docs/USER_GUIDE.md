@@ -78,3 +78,20 @@ Settings are stored per Windows user. Local files are under `%LOCALAPPDATA%\Droi
 Please include the app version, Windows version, what you clicked and the exact error. If camera input fails, say whether **Test Input** still works. Do not post private screen content or unreviewed diagnostic reports.
 
 If the whole PC turns off or restarts, leave Droid Watch off and follow [restart checks](RESTART_DIAGNOSTICS.md). The cause of the reported restart has not been established. No release check guarantees compatibility with every PC.
+
+## Scheduled Drop Timers
+Choose **DROP TIMERS** to enable the overlay or change its saved settings.
+Kyber is scheduled at :15 UTC, Mythic at :55 UTC, and Stellar at :05 and :35 UTC
+each hour. Edit the comma-separated minute marks if the schedule changes.
+The countdowns use your PC's UTC clock and recalculate continuously, including
+after sleep, a clock change or hour rollover. At the scheduled second they show
+00:00, then count down to the next scheduled time. They do not verify that a
+droid actually spawned.
+
+The overlay is off by default. When enabled, it stays visible when Fortnite
+loses focus or is minimised. Its default position is centred and 4% below the top
+of the game client. If the compass or another HUD element is in the way, change
+the horizontal offset and distance below the top in Drop Timers. The schedule,
+position and on/off preference are remembered. The overlay is click-through
+and does not send any input to Fortnite. Use the main DroidOps button to change
+settings. Borderless/windowed Fortnite is recommended.

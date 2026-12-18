@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.56
+
+- Added an optional click-through overlay for scheduled Kyber, Mythic and Stellar drops.
+- The overlay keeps counting and stays visible when Fortnite is out of focus or minimised.
+- Drop timings, overlay position and the on/off preference can be saved.
+
 ## 1.0.55
 
 - Added Credit Target with live preview, selectable units and optional, explicitly armed PC shutdown.

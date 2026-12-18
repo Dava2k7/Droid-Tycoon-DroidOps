@@ -56,7 +56,8 @@ if os.name != "nt":
 
 import ctypes
 
-from .droid_alert import DroidAlert
+from .droid_alert import DroidAlert, client_area
+from .drop_overlay import DropTimers
 from .playtime_reward import RewardNudge
 from .credit_dialog import CreditDialog
 from .cb23_turn import run_right_stick_turn
@@ -1428,6 +1429,9 @@ class Clicker(QMainWindow):
             self, self.settings, foreground_fortnite, is_fortnite_window, resource
         )
         self.build_ui()
+        self.drop_timers = DropTimers(
+            self, self.settings, self.drop_btn, foreground_fortnite, client_area, is_fortnite_window
+        )
         # Optional per-user preference. A remembered notification crop follows
         # the Fortnite client and never needs to be redrawn after installation.
         if (
@@ -1676,6 +1680,10 @@ class Clicker(QMainWindow):
         self.credit_dialog = CreditDialog(self)
         self.credit_dialog.state_changed.connect(self.credit_state)
         self.credit_btn.clicked.connect(self.credit_dialog.open_panel)
+        self.drop_btn = GlossButton("DROP TIMERS", "secondary")
+        self.drop_btn.setToolTip(
+            "Configure scheduled UTC drop timers and the click-through overlay"
+        )
         self.cb23_btn = GlossButton("CB-23 LOOP", "secondary")
         self.cb23_btn.clicked.connect(self.configure_cb23)
         self.stop_btn = GlossButton("■   STOP", "danger")
@@ -1685,6 +1693,7 @@ class Clicker(QMainWindow):
             self.watch_btn,
             self.start_btn,
             self.credit_btn,
+            self.drop_btn,
             self.cb23_btn,
             self.stop_btn,
         ):
@@ -1875,6 +1884,7 @@ class Clicker(QMainWindow):
             self.watch_btn,
             self.start_btn,
             self.credit_btn,
+            self.drop_btn,
             self.cb23_btn,
             self.stop_btn,
         ):
@@ -1895,6 +1905,7 @@ class Clicker(QMainWindow):
             self.watch_btn,
             self.start_btn,
             self.credit_btn,
+            self.drop_btn,
             self.cb23_btn,
             self.stop_btn,
             self.connect_btn,
@@ -2765,6 +2776,7 @@ class Clicker(QMainWindow):
                 self.start_cb23(settings, test_requested, game_window)
 
     def closeEvent(self, event):
+        self.drop_timers.close()
         self.hotkey_timer.stop()
         self.credit_dialog.reject()
         self.stop_event.set()
