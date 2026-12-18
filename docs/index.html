@@ -73,7 +73,26 @@
     .hud{position:absolute;z-index:3;padding:13px 15px;background:#1b151ddc;border:1px solid #a13e55a8;backdrop-filter:blur(12px);box-shadow:0 8px 40px #0008;clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)}.hud small{display:block;font:800 10px/1.1 var(--body);letter-spacing:.15em;color:#bfb0b9;text-transform:uppercase}.hud strong{display:block;font:900 27px/1.05 var(--display);letter-spacing:.02em;color:white;margin-top:6px}.hud-one{top:15%;right:0}.hud-two{bottom:15%;left:-3%}.hud strong em{font-style:normal;color:#ff4869}.hud-two strong{font-size:24px}
     .slash{height:3px;background:linear-gradient(90deg,transparent,red 24%,#ff506c 69%,transparent);opacity:.72}
     .trust-row{border-bottom:1px solid #322630;background:#121116}.trust-row .container{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;padding:19px 0}.trust-row span{font-size:11px;text-transform:uppercase;letter-spacing:.15em;font-weight:800;color:#bab0b9;display:flex;align-items:center;gap:10px}.trust-row svg{height:17px;width:17px;color:var(--red)}
-    .features{background:linear-gradient(180deg,#111016,#0c0b10)}.feature-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:15px}.feature{position:relative;overflow:hidden;min-height:273px;padding:28px 23px;background:linear-gradient(150deg,#211c24,#13131a 76%);border:1px solid #3d313a;transition:transform .25s var(--ease),border-color .25s,box-shadow .25s}.feature:before{content:"";position:absolute;top:0;left:0;width:76px;height:2px;background:var(--red);box-shadow:0 0 18px #fa2943}.feature:after{content:"";position:absolute;right:-40px;top:-50px;width:130px;height:130px;border:1px solid #f23b5a12;transform:rotate(45deg)}.feature:hover{transform:translateY(-5px);border-color:#9b3c54;box-shadow:0 15px 28px #0008}.feature-icon{display:grid;place-items:center;width:52px;height:52px;border:1px solid #763144;background:#45162266;transform:skew(-7deg);box-shadow:inset 0 0 25px #fc2f4911}.feature-icon svg{width:25px;height:25px;color:#ff6f88;transform:skew(7deg)}.feature h3{margin:43px 0 8px;font:800 27px/1 var(--display);text-transform:uppercase;letter-spacing:.018em}.feature p{margin:0;color:#afa5ae;font-size:12px;line-height:1.8}.feature .num{position:absolute;right:20px;bottom:17px;font:700 10px var(--body);color:#694551;letter-spacing:.14em}
+    .features{background:linear-gradient(180deg,#111016,#0c0b10)}.feature-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;align-items:start}
+    .feature{position:relative;min-width:0;overflow:hidden;background:linear-gradient(150deg,#211c24,#13131a 76%);border:1px solid #3d313a}
+    .feature:before{content:"";position:absolute;inset:0 auto auto 0;width:76px;height:2px;background:var(--red);pointer-events:none}
+    .feature summary{display:grid;gap:12px;cursor:pointer;position:relative;padding:24px;list-style:none;min-height:214px}
+    .feature summary::-webkit-details-marker{display:none}
+    .feature summary:focus-visible{outline:2px solid #ff879e;outline-offset:-4px}
+    .feature[open],.feature:hover{border-color:#9b3c54}
+    .feature-icon{display:grid;place-items:center;width:48px;height:48px;border:1px solid #763144;background:#45162266;transform:skew(-7deg)}
+    .feature-icon svg{width:24px;height:24px;color:#ff6f88;transform:skew(7deg)}
+    .feature-title{color:#fff6f8;font:800 27px/1 var(--display);text-transform:uppercase}
+    .feature-teaser{color:#ccc0c9;font-size:13px;line-height:1.55;max-width:40ch}
+    .feature-toggle{color:#ff9cb0;font-size:13px;font-weight:700;display:inline-flex;align-items:center;gap:10px}
+    .feature-toggle::before{content:"+";font-size:19px;line-height:1}
+    .feature[open] .feature-toggle::before{content:"−"}
+    .feature-num{color:#ad899e;font:700 10px var(--body);letter-spacing:.08em;position:absolute;right:24px;top:30px}
+    .feature-steps{margin:0 24px 23px;border-top:1px solid #513548;padding:14px 0 0;color:#dfd2db;font-size:13px;line-height:1.6;overflow-wrap:anywhere}
+    .feature-steps ol{margin:0 0 10px;padding-left:19px}
+    .feature-steps li+li{margin-top:8px}
+    .feature-steps strong{color:#fff6f8}
+    .feature-photo{color:#ff9cb0;text-decoration:underline;text-underline-offset:3px}
     .product-section{background:linear-gradient(180deg,#0c0b10,#130d15 75%,#100e13)}.showcase{position:relative;border:1px solid #7b3346;background:#0d0c13;box-shadow:0 35px 70px #000b,0 0 70px #cf164d17;padding:10px;overflow:hidden}.showcase:before,.showcase:after{content:"";position:absolute;width:72px;height:3px;background:#ff2d52;box-shadow:0 0 19px #f52646;z-index:2}.showcase:before{top:0;left:0}.showcase:after{right:0;bottom:0}.showcase-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;background:linear-gradient(90deg,#201b25,#111016);padding:12px 16px;border:1px solid #28232c;border-bottom:0}.showcase-label{font-size:10px;font-weight:800;letter-spacing:.17em;text-transform:uppercase;color:#c2b2bc}.showcase-bullets{display:flex;gap:6px}.showcase-bullets i{display:block;width:8px;height:8px;border-radius:50%;background:#463c49}.showcase-bullets i:first-child{background:#fb3158}.showcase-frame{border:1px solid #55414d;background:#07080b;min-height:170px;display:grid;place-items:center}.showcase-frame img{display:block;width:100%;max-height:720px;object-fit:contain}.showcase-tools{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:16px}.preview-tabs{display:flex;gap:8px;flex-wrap:wrap}.preview-tab{cursor:pointer;display:flex;gap:8px;align-items:center;background:#1c1820;border:1px solid #4d3743;padding:12px 16px;color:#b2aab4;font:800 10px var(--body);letter-spacing:.12em;text-transform:uppercase;transition:background .2s,border-color .2s,color .2s}.preview-tab[aria-selected="true"]{background:#4d1525;border-color:#fc3c5f;color:#fff}.preview-tab:hover{color:white;border-color:#ed4765}.showcase-tools p{color:#a9a0ab;font-size:12px;margin:0;text-align:right}
     .details-row{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:22px}.detail{padding:25px 28px;border:1px solid #3d2c36;background:#18131bc0}.detail-num{font:900 40px/1 var(--display);color:#ff4968}.detail-title{font:800 23px/1 var(--display);margin:12px 0 7px;text-transform:uppercase}.detail p{font-size:12px;color:#ada0aa;line-height:1.7;margin:0}
     .flow-section{background:#0f0d13}.flow-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:0}.flow-card{position:relative;padding:27px 28px 30px;border-top:2px solid #6f3443;background:linear-gradient(120deg,#1a151d,#121116);border-right:1px solid #48303e}.flow-card:first-child{border-left:1px solid #48303e}.flow-card span{display:block;color:#ff3f61;font:900 46px/1 var(--display);margin-bottom:23px}.flow-card h3{margin:0 0 8px;font:800 27px/1 var(--display);text-transform:uppercase}.flow-card p{margin:0;font-size:12px;line-height:1.75;color:#aea2ad}.flow-card:not(:last-child):after{content:"›";position:absolute;right:-10px;top:42%;z-index:2;color:#ff7890;font-size:28px}
@@ -93,9 +112,9 @@
     .footer{border-top:1px solid #3d2c38;padding:30px 0 39px;background:#0c0b0f}.footer-top{display:flex;justify-content:space-between;gap:24px;align-items:center}.footer-links{display:flex;gap:22px;flex-wrap:wrap}.footer-links a{font-size:11px;text-decoration:none;font-weight:800;letter-spacing:.06em;color:#a9a1ab}.footer-links a:hover{color:#ff647f}.footer-bottom{display:flex;justify-content:space-between;gap:22px;border-top:1px solid #29212a;margin-top:26px;padding-top:19px;font-size:10px;line-height:1.7;color:#807980}.footer-bottom p{margin:0}.top-link{display:inline-flex;gap:6px;align-items:center}.top-link svg{width:14px;height:14px}
     .reveal{opacity:1;transform:translateY(0)}.enhanced .reveal{opacity:0;transform:translateY(22px);transition:opacity .55s var(--ease),transform .55s var(--ease)}.enhanced .reveal.is-visible{opacity:1;transform:translateY(0)}
     @keyframes spin{to{transform:rotate(360deg)}}@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-13px)}}
-    @media(max-width:1100px){.hero-grid{grid-template-columns:1fr .9fr;min-height:580px}.hero-art{min-height:460px}.hero-droid{max-height:515px}.hud-two{left:1%}.feature-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.feature{min-height:240px}.feature h3{margin-top:26px}}
-    @media(max-width:780px){.container{width:min(100% - 36px,600px)}.nav-in{min-height:73px}.nav-links{display:none;position:absolute;top:100%;left:0;right:0;background:#151018;border-bottom:1px solid #663342;padding:20px max(18px,calc((100vw - 600px)/2));gap:17px;align-items:stretch;flex-direction:column;box-shadow:0 18px 35px #0009}.nav-links[data-open="true"]{display:flex}.nav-links a:not(.btn){padding:10px 0;font-size:13px}.menu-button{display:flex}.hero-grid{display:flex;flex-direction:column;align-items:stretch;min-height:0;padding:68px 0 35px;gap:0}.hero-copy{order:1}.hero-art{order:2;min-height:405px;margin-top:8px;overflow:visible}.hero-droid{height:440px;max-height:none}.hero-orbit{width:370px;max-width:92%}.hud{padding:11px 12px}.hud-one{right:0;top:19%}.hud-two{left:0;bottom:13%}.trust-row .container{gap:14px 24px;justify-content:center}.trust-row span{font-size:9px}.section{padding:74px 0}.section-header{display:block}.section-header p{margin-top:19px}.feature-grid,.details-row{grid-template-columns:1fr 1fr}.feature{min-height:245px}.flow-grid{grid-template-columns:1fr}.flow-card{border-left:1px solid #48303e}.flow-card:not(:last-child):after{content:"⌄";top:auto;bottom:-22px;right:49%}.showcase-tools{flex-direction:column;align-items:flex-start}.showcase-tools p{text-align:left}.release-section{padding:35px 0 80px}.release-panel{grid-template-columns:1fr;padding:34px 28px}.release-actions{align-items:stretch;min-width:0}.footer-top{align-items:flex-start;flex-direction:column}.footer-bottom{display:block}.footer-bottom p+p{margin-top:10px}}
-    @media(max-width:500px){.container{width:calc(100% - 32px)}.logo-copy b{font-size:24px}.logo-icon{width:40px;height:40px;flex-basis:40px}h1{font-size:clamp(60px,15.2vw,88px)}h1 .small-line{font-size:.61em}.hero-grid{padding-top:52px}.hero-sub{font-size:13px}.hero-cta{flex-direction:column}.hero-cta .btn{width:100%}.hero-meta{gap:13px;font-size:10px}.hero-art{min-height:350px}.hero-droid{height:375px}.hero-orbit{width:310px}.hud{padding:9px 10px}.hud small{font-size:8px}.hud strong{font-size:20px}.hud-two strong{font-size:18px}.hud-one{right:-6px}.hud-two{left:-3px;bottom:10%}.title{font-size:49px}.feature-grid,.details-row{grid-template-columns:1fr}.feature{min-height:0;padding:24px}.feature h3{margin:25px 0 7px}.feature p{max-width:36ch}.section{padding:65px 0}.showcase{padding:5px}.showcase-bar{padding:10px}.showcase-label{font-size:8px;letter-spacing:.1em}.preview-tabs{display:grid;grid-template-columns:1fr 1fr;width:100%}.preview-tab{justify-content:center;padding:12px 5px;font-size:9px}.detail{padding:21px}.release-panel{padding:28px 22px}.release-panel h2{font-size:54px}.footer-links{gap:14px}}
+    @media(max-width:1100px){.hero-grid{grid-template-columns:1fr .9fr;min-height:580px}.hero-art{min-height:460px}.hero-droid{max-height:515px}.hud-two{left:1%}.feature-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:780px){.container{width:min(100% - 36px,600px)}.nav-in{min-height:73px}.nav-links{display:none;position:absolute;top:100%;left:0;right:0;background:#151018;border-bottom:1px solid #663342;padding:20px max(18px,calc((100vw - 600px)/2));gap:17px;align-items:stretch;flex-direction:column;box-shadow:0 18px 35px #0009}.nav-links[data-open="true"]{display:flex}.nav-links a:not(.btn){padding:10px 0;font-size:13px}.menu-button{display:flex}.hero-grid{display:flex;flex-direction:column;align-items:stretch;min-height:0;padding:68px 0 35px;gap:0}.hero-copy{order:1}.hero-art{order:2;min-height:405px;margin-top:8px;overflow:visible}.hero-droid{height:440px;max-height:none}.hero-orbit{width:370px;max-width:92%}.hud{padding:11px 12px}.hud-one{right:0;top:19%}.hud-two{left:0;bottom:13%}.trust-row .container{gap:14px 24px;justify-content:center}.trust-row span{font-size:9px}.section{padding:74px 0}.section-header{display:block}.section-header p{margin-top:19px}.feature-grid,.details-row{grid-template-columns:1fr 1fr}.flow-grid{grid-template-columns:1fr}.flow-card{border-left:1px solid #48303e}.flow-card:not(:last-child):after{content:"⌄";top:auto;bottom:-22px;right:49%}.showcase-tools{flex-direction:column;align-items:flex-start}.showcase-tools p{text-align:left}.release-section{padding:35px 0 80px}.release-panel{grid-template-columns:1fr;padding:34px 28px}.release-actions{align-items:stretch;min-width:0}.footer-top{align-items:flex-start;flex-direction:column}.footer-bottom{display:block}.footer-bottom p+p{margin-top:10px}}
+    @media(max-width:500px){.container{width:calc(100% - 32px)}.logo-copy b{font-size:24px}.logo-icon{width:40px;height:40px;flex-basis:40px}h1{font-size:clamp(60px,15.2vw,88px)}h1 .small-line{font-size:.61em}.hero-grid{padding-top:52px}.hero-sub{font-size:13px}.hero-cta{flex-direction:column}.hero-cta .btn{width:100%}.hero-meta{gap:13px;font-size:10px}.hero-art{min-height:350px}.hero-droid{height:375px}.hero-orbit{width:310px}.hud{padding:9px 10px}.hud small{font-size:8px}.hud strong{font-size:20px}.hud-two strong{font-size:18px}.hud-one{right:-6px}.hud-two{left:-3px;bottom:10%}.title{font-size:49px}.feature-grid,.details-row{grid-template-columns:1fr}.feature summary{min-height:0;padding:18px}.feature-steps{margin:0 18px 18px}.feature-num{top:24px;right:18px}.section{padding:65px 0}.showcase{padding:5px}.showcase-bar{padding:10px}.showcase-label{font-size:8px;letter-spacing:.1em}.preview-tabs{display:grid;grid-template-columns:1fr 1fr;width:100%}.preview-tab{justify-content:center;padding:12px 5px;font-size:9px}.detail{padding:21px}.release-panel{padding:28px 22px}.release-panel h2{font-size:54px}.footer-links{gap:14px}}
     @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation:none!important;transition-duration:.01ms!important}.enhanced .reveal{opacity:1;transform:none}}
   </style>
 </head>
@@ -156,13 +175,68 @@
       <span><svg><use href="#icon-check"/></svg> No separate Python install</span>
     </div></div>
     <section class="section features" id="features" aria-labelledby="features-title">
-      <div class="container"><div class="section-header reveal"><div><span class="eyebrow">The toolkit</span><h2 class="title" id="features-title">Everything in <strong>one place.</strong></h2></div><p>Simple controls on the surface, useful tools under the hood. Pick what you need and make every session your own.</p></div>
+      <div class="container"><div class="section-header reveal"><div><span class="eyebrow">The toolkit</span><h2 class="title" id="features-title">Everything in <strong>one place.</strong></h2></div><p>Open any feature for quick steps and screenshots where available.</p></div>
       <div class="feature-grid">
-        <article class="feature reveal"><span class="feature-icon"><svg><use href="#icon-target"/></svg></span><h3>Droid Watch</h3><p>Monitor your selected notification area and choose exactly which variant and rarity combinations trigger alerts.</p><span class="num">01 / WATCH</span></article>
-        <article class="feature reveal"><span class="feature-icon"><svg><use href="#icon-wave"/></svg></span><h3>Voice alerts</h3><p>Hear named rarity notifications and the original alarm when a matching droid appears on screen.</p><span class="num">02 / ALERT</span></article>
-        <article class="feature reveal"><span class="feature-icon"><svg><use href="#icon-sliders"/></svg></span><h3>Auto Scrap</h3><p>Save your interval and pulse settings. The Playtime Reward check pauses optional nudges when a reward is ready or the timer can't be read.</p><span class="num">03 / CONTROL</span></article>
-        <article class="feature reveal"><span class="feature-icon"><svg><use href="#icon-loop"/></svg></span><h3>CB-23 Loop</h3><p>Use configurable mission-cycle settings, saved calibration and dedicated camera turn tests.</p><span class="num">04 / LOOP</span></article>
-        <article class="feature reveal"><span class="feature-icon"><svg><use href="#icon-target"/></svg></span><h3>Credit Target</h3><p>Preview the visible balance and set a credit goal. Optional PC shutdown is off by default and gives you a 60-second warning you can cancel.</p><span class="num">05 / CREDITS</span></article>
+        <details class="feature reveal">
+          <summary><span class="feature-icon" aria-hidden="true"><svg><use href="#icon-target"/></svg></span><span class="feature-title">Droid Watch</span>
+            <span class="feature-teaser">Choose which droid variants and rarities trigger an alert.</span><span class="feature-toggle">How it works</span><span class="feature-num" aria-hidden="true">01 / WATCH</span></summary>
+          <div class="feature-steps"><ol>
+            <li>Open <strong>Droid Watch</strong> and select <strong>Set Notification Window</strong>.</li>
+            <li>Select the complete Sandcrawler notification, including the droid name, variant and rarity.</li>
+            <li>Tick the combinations you want and select <strong>Start Watching</strong>. Keep the notification area visible.</li>
+          </ol>
+            <a class="feature-photo" href="assets/droid-watch.png">Droid Watch screenshot</a>
+          </div>
+        </details>
+        <details class="feature reveal">
+          <summary><span class="feature-icon" aria-hidden="true"><svg><use href="#icon-wave"/></svg></span><span class="feature-title">Voice alerts</span>
+            <span class="feature-teaser">Hear the droid name and the original alarm.</span><span class="feature-toggle">How it works</span><span class="feature-num" aria-hidden="true">02 / ALERT</span></summary>
+          <div class="feature-steps"><ol>
+            <li>Open <strong>Droid Watch</strong> and use <strong>Test Alert</strong> to check playback.</li>
+            <li>When a selected match appears, DroidOps speaks the name, plays the alarm and repeats the name.</li>
+          </ol>
+          </div>
+        </details>
+        <details class="feature reveal">
+          <summary><span class="feature-icon" aria-hidden="true"><svg><use href="#icon-sliders"/></svg></span><span class="feature-title">Auto Scrap</span>
+            <span class="feature-teaser">Repeat a controller input using your saved timing.</span><span class="feature-toggle">How it works</span><span class="feature-num" aria-hidden="true">03 / CONTROL</span></summary>
+          <div class="feature-steps"><ol>
+            <li>Select <strong>Connect</strong>, choose an input, then set <strong>Interval</strong> and <strong>Pulse</strong>. Pulse must be shorter than interval.</li>
+            <li>Use <strong>Test Input</strong> for one press. <strong>Auto Scrap</strong> starts repetition; <strong>Stop</strong> or <strong>F8</strong> stops it.</li>
+            <li>The Playtime Reward check pauses stick nudges if a reward is ready or the timer can't be read. It does not stop the selected input or claim the reward.</li>
+          </ol>
+            <a class="feature-photo" href="assets/droidops-1.0.55-dashboard.png">Dashboard screenshot</a>
+          </div>
+        </details>
+        <details class="feature reveal">
+          <summary><span class="feature-icon" aria-hidden="true"><svg><use href="#icon-loop"/></svg></span><span class="feature-title">CB-23 Loop</span>
+            <span class="feature-teaser">Save mission timing and test the camera turn separately.</span><span class="feature-toggle">How it works</span><span class="feature-num" aria-hidden="true">04 / LOOP</span></summary>
+          <div class="feature-steps"><ol>
+            <li>Open <strong>CB-23 Loop</strong> to set the mission menu position, cycle timing and camera turn. Select <strong>Save Settings</strong>.</li>
+            <li>Check the turn with <strong>Test Left Turn</strong> or <strong>F10</strong> before starting the saved loop with <strong>F9</strong>. Press <strong>F8</strong> to stop.</li>
+          </ol>
+          </div>
+        </details>
+        <details class="feature reveal">
+          <summary><span class="feature-icon" aria-hidden="true"><svg><use href="#icon-target"/></svg></span><span class="feature-title">Credit Target</span>
+            <span class="feature-teaser">Set a credit goal and see the balance DroidOps is reading.</span><span class="feature-toggle">How it works</span><span class="feature-num" aria-hidden="true">05 / CREDITS</span></summary>
+          <div class="feature-steps"><ol>
+            <li>Open <strong>Credit Target</strong> and check that the preview matches the number next to the gold icon.</li>
+            <li>Enter an amount and pick its unit, such as <strong>1.19 Qt</strong>. The app reads the rounded number shown on screen.</li>
+            <li>Shutdown is off by default. Save your work before arming it. A qualifying balance starts a cancellable 60-second warning after three matching or higher readings. Use <strong>Cancel shutdown</strong> to disarm it without stopping Auto Scrap.</li>
+          </ol>
+            <a class="feature-photo" href="assets/droidops-1.0.55-credit-target.png">Credit Target screenshot</a>
+          </div>
+        </details>
+        <details class="feature reveal">
+          <summary><span class="feature-icon" aria-hidden="true"><svg><use href="#icon-target"/></svg></span><span class="feature-title">Session History</span>
+            <span class="feature-teaser">See which Droid Watch alerts fired this session.</span><span class="feature-toggle">How it works</span><span class="feature-num" aria-hidden="true">06 / HISTORY</span></summary>
+          <div class="feature-steps"><ol>
+            <li>Select <strong>History</strong> on the main dashboard to review alerts detected since you opened DroidOps.</li>
+            <li>This is the current session only. The list clears when you close the app.</li>
+          </ol>
+          </div>
+        </details>
       </div></div>
     </section>
     <section class="section product-section" id="screenshots" aria-labelledby="screenshots-title">

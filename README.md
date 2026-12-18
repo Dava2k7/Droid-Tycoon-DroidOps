@@ -25,6 +25,73 @@ GitHub's **Source code** downloads are for the source project. Choose the **Wind
 - **Session history:** see the alerts detected since opening the app.
 - **Compact interface:** a fixed window, personalised droid artwork and clear access to the main controls.
 
+## Quick guides
+
+Open a feature for the steps. See the [full user guide](docs/USER_GUIDE.md) for troubleshooting.
+
+<details><summary><strong>Droid Watch</strong></summary>
+
+<ol>
+<li>Open <strong>Droid Watch</strong> and select <strong>Set Notification Window</strong>.</li>
+<li>Select the complete Sandcrawler notification, including the droid name, variant and rarity.</li>
+<li>Tick the combinations you want and select <strong>Start Watching</strong>. Keep the notification area visible.</li>
+</ol>
+
+<p><a href="docs/assets/droid-watch.png">Droid Watch screenshot</a></p>
+
+</details>
+
+<details><summary><strong>Voice alerts</strong></summary>
+
+<ol>
+<li>Open <strong>Droid Watch</strong> and use <strong>Test Alert</strong> to check playback.</li>
+<li>When a selected match appears, DroidOps speaks the name, plays the alarm and repeats the name.</li>
+</ol>
+
+</details>
+
+<details><summary><strong>Auto Scrap</strong></summary>
+
+<ol>
+<li>Select <strong>Connect</strong>, choose an input, then set <strong>Interval</strong> and <strong>Pulse</strong>. Pulse must be shorter than interval.</li>
+<li>Use <strong>Test Input</strong> for one press. <strong>Auto Scrap</strong> starts repetition; <strong>Stop</strong> or <strong>F8</strong> stops it.</li>
+<li>The Playtime Reward check pauses stick nudges if a reward is ready or the timer can't be read. It does not stop the selected input or claim the reward.</li>
+</ol>
+
+<p><a href="docs/assets/droidops-1.0.55-dashboard.png">Dashboard screenshot</a></p>
+
+</details>
+
+<details><summary><strong>CB-23 Loop</strong></summary>
+
+<ol>
+<li>Open <strong>CB-23 Loop</strong> to set the mission menu position, cycle timing and camera turn. Select <strong>Save Settings</strong>.</li>
+<li>Check the turn with <strong>Test Left Turn</strong> or <strong>F10</strong> before starting the saved loop with <strong>F9</strong>. Press <strong>F8</strong> to stop.</li>
+</ol>
+
+</details>
+
+<details><summary><strong>Credit Target</strong></summary>
+
+<ol>
+<li>Open <strong>Credit Target</strong> and check that the preview matches the number next to the gold icon.</li>
+<li>Enter an amount and pick its unit, such as <strong>1.19 Qt</strong>. The app reads the rounded number shown on screen.</li>
+<li>Shutdown is off by default. Save your work before arming it. A qualifying balance starts a cancellable 60-second warning after three matching or higher readings. Use <strong>Cancel shutdown</strong> to disarm it without stopping Auto Scrap.</li>
+</ol>
+
+<p><a href="docs/assets/droidops-1.0.55-credit-target.png">Credit Target screenshot</a></p>
+
+</details>
+
+<details><summary><strong>Session History</strong></summary>
+
+<ol>
+<li>Select <strong>History</strong> on the main dashboard to review alerts detected since you opened DroidOps.</li>
+<li>This is the current session only. The list clears when you close the app.</li>
+</ol>
+
+</details>
+
 ## What's new in 1.0.55
 
 - **Credit Target:** Preview the on-screen credit balance and set a target in whole credits, K, M, B, T, Qa or Qt. No controller connection is needed. Optional PC shutdown is off by default; if explicitly armed, it gives a cancellable 60-second countdown when repeated readings meet the target. Save your work before arming it. It reads the rounded balance shown by the game, not hidden digits.

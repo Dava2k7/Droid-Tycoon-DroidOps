@@ -2,7 +2,7 @@
 
 ## Installation
 
-1. Download **Danksy_DroidOps_1.0.54_Windows_Setup.exe** from the GitHub release assets.
+1. Download the **Windows_Setup.exe** file from the [latest GitHub release](https://github.com/Dava2k7/Droid-Tycoon-DroidOps/releases/latest).
 2. Run Setup and allow the Windows administrator prompt. Choose the installation folder and let it finish.
 3. Setup includes Python and the app's libraries. It installs the bundled virtual Xbox controller driver if it is missing. Restart Windows if asked.
 4. Open **Danksy DroidOps** from the desktop or Start menu. Click **Connect** to create the virtual controller.
