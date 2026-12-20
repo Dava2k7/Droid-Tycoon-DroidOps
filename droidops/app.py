@@ -9,6 +9,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from PySide6.QtCore import (
+    QEasingCurve,
+    QVariantAnimation,
     Qt,
     QTimer,
     Signal,
@@ -42,6 +44,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QPushButton,
     QComboBox,
+    QCheckBox,
     QSpinBox,
     QAbstractSpinBox,
     QFrame,
@@ -194,6 +197,7 @@ class MissionFocusLost(Exception):
 
 class Events(QObject):
     count = Signal(int)
+    trace_edge = Signal(bool, float)
     finished = Signal(str)
     tested = Signal(str)
     error = Signal(str)
@@ -315,150 +319,146 @@ class ModeIndicator(QWidget):
         p.end()
 
 
-class PulseCanvas(QWidget):
-    """Qt timeline: cached stationary artwork, time-based cursor animation.
+class TraceSwitch(QCheckBox):
+    """Keyboard-accessible toggle; its presentation never affects game input."""
 
-    Rebuilding gradients and paths 33 times each second starves the GUI event
-    loop when other animations run. Only the moving dot needs fresh painting.
-    """
+    def __init__(self, parent):
+        super().__init__("Trace", parent)
+        self.setFixedSize(77, 22)
+        self.setAccessibleName("Pulse trace")
+        self.setToolTip("Show or hide the moving pulse trace. Controller inputs are unchanged.")
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setAttribute(Qt.WidgetAttribute.WA_Hover)
+
+    def hitButton(self, position):
+        return self.rect().contains(position)
+
+    def paintEvent(self, event):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setFont(QFont("Segoe UI", 9, QFont.Weight.DemiBold))
+        p.setPen(QColor("#e7ced5" if self.underMouse() else "#bcabb5"))
+        p.drawText(QRectF(0, 0, 40, 22), Qt.AlignmentFlag.AlignVCenter, "Trace")
+        on = self.isChecked()
+        track = QRectF(41.5, 3.5, 32, 15)
+        p.setBrush(QColor("#792f43" if on else "#28242d"))
+        p.setPen(QPen(QColor("#ffb8c9" if self.hasFocus() else "#925265" if on else "#635866"), 1))
+        p.drawRoundedRect(track, 7.5, 7.5)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor("#ffe0e8" if on else "#aa9ba7"))
+        p.drawEllipse(QPointF(65 if on else 50, 11), 4.8, 4.8)
+        p.end()
+
+
+class PulseCanvas(QWidget):
+    """Rectangular pulse history, drawn only from actual input events."""
+
+    WINDOW = 2.6
 
     def __init__(self):
         super().__init__()
-        self.interval = 500
-        self.pulse = 45
-        self.running = False
-        self.phase = 0.0
-        self._cycle_started_at = time.monotonic()
-        self._background = None
-        self._background_key = None
+        self.interval, self.pulse = 500, 45
+        self.edges = []
+        self.trace_enabled = True
         self.setFixedHeight(94)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.setAccessibleName("Controller pulse history")
         self.timer = QTimer(self)
+        self.timer.setInterval(25)
         self.timer.timeout.connect(self.tick)
+        self.trace_switch = TraceSwitch(self)
+        self.trace_switch.setChecked(True)
+        self.trace_switch.toggled.connect(self.set_trace_enabled)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.trace_switch.move(
+            (self.width() - self.trace_switch.width()) // 2,
+            self.height() - self.trace_switch.height() - 3,
+        )
+
+    def set_trace_enabled(self, enabled):
+        self.trace_enabled = enabled
+        if not enabled:
+            self.edges.clear()
+            self.timer.stop()
+        self.update()
 
     def tick(self):
-        if not self.isVisible() or self.window().isMinimized():
-            return
-        # Original motion: 0.012 / 30ms = 0.4 cycles/sec, i.e. 2.5 sec.
-        # This is independent of callback jitter; no catch-up redraw bursts.
-        new_phase = ((time.monotonic() - self._cycle_started_at) / 2.5) % 1.0
-        if abs(new_phase - self.phase) > 0.0001:
-            self.phase = new_phase
+        cutoff = time.perf_counter() - self.WINDOW
+        while len(self.edges) > 1 and self.edges[1][0] <= cutoff:
+            self.edges.pop(0)
+        if self.edges and self.edges[-1][0] <= cutoff and not self.edges[-1][1]:
+            self.edges.clear()
+        if self.edges and self.edges[-1][1] and time.perf_counter() - self.edges[-1][0] > 61:
+            self.edges.clear()
+        if not self.edges:
+            self.timer.stop()
+        if self.isVisible() and not self.window().isMinimized():
             self.update()
 
+    def record_edge(self, pressed, timestamp):
+        if not self.trace_enabled or (not pressed and not self.edges):
+            return
+        self.edges.append((timestamp, pressed))
+        if not self.timer.isActive():
+            self.timer.start()
+        self.update()
+
     def set_state(self, running):
-        self.running = running
-        self.phase = 0.0
-        self._cycle_started_at = time.monotonic()
-        self.timer.start(30) if running else self.timer.stop()
+        if running:
+            self.edges.clear()
+            self.timer.stop()
+        elif self.edges and self.edges[-1][1]:
+            self.record_edge(False, time.perf_counter())
         self.update()
 
     def set_values(self, interval, pulse):
-        if (self.interval, self.pulse) != (interval, pulse):
-            self.interval, self.pulse = interval, pulse
-            self._background = None
-            self._background_key = None
-            self.update()
+        self.interval, self.pulse = interval, pulse
+        self.update()
 
-    def _paint_stationary(self, p):
-        """Executed only if dimensions/DPI or pulse settings change."""
-        w = self.width()
-        p.setPen(QColor("#998f96"))
+    def paintEvent(self, event):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        w, h = self.width(), self.height()
         p.setFont(QFont("Segoe UI", 9, QFont.Weight.DemiBold))
-        p.drawText(0, 18, "PULSE TIMELINE")
-        p.setPen(QColor("#ff5269"))
+        p.setPen(QColor("#b5aab0"))
+        p.drawText(QRectF(0, 0, w, 20), Qt.AlignmentFlag.AlignVCenter, "PULSE TRACE")
         p.drawText(
-            QRectF(w - 150, 0, 150, 24),
-            Qt.AlignmentFlag.AlignRight,
+            QRectF(0, 0, w, 20),
+            Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight,
             f"{self.pulse} ms / {self.interval} ms",
         )
-        left, right = 7, max(38, w - 7)
-        width = right - left
-        track = QRectF(1, 34, max(20, w - 2), 53)
-        well = QLinearGradient(0, track.top(), 0, track.bottom())
-        well.setColorAt(0, QColor("#262229"))
-        well.setColorAt(0.12, QColor("#11141a"))
-        well.setColorAt(0.75, QColor("#080a0f"))
-        well.setColorAt(1, QColor("#1d1a21"))
-        p.setPen(QPen(QColor("#3f343d"), 1))
-        p.setBrush(well)
-        p.drawRoundedRect(track, 3, 3)
-        p.setPen(QPen(QColor(255, 224, 230, 39), 1))
-        p.drawLine(QPointF(5, 36), QPointF(w - 5, 36))
-        p.setPen(QPen(QColor(0, 0, 0, 225), 4))
-        p.drawLine(QPointF(left, 74), QPointF(right, 74))
-        p.setPen(QPen(QColor("#59323c"), 2))
-        p.drawLine(QPointF(left, 72), QPointF(right, 72))
-        p.setPen(QPen(QColor("#9a4a5b"), 0.8))
-        p.drawLine(QPointF(left, 71), QPointF(right, 71))
-        ratio = min(0.88, self.pulse / max(1, self.interval))
-        cycle = width / 4
-        for i in range(4):
-            x = left + i * cycle
-            if i:
-                p.setPen(QPen(QColor(255, 255, 255, 20), 1))
-                p.drawLine(QPointF(x, 42), QPointF(x, 67))
-                p.setPen(QPen(QColor("#712d3d"), 1))
-                p.drawLine(QPointF(x, 77), QPointF(x, 81))
-            hi = min(right - 2, x + max(9, cycle * ratio))
-            # Filled, bevelled pulse blocks read as raised signal hardware.
-            pulse = QPainterPath()
-            pulse.moveTo(x, 71)
-            pulse.lineTo(x, 48)
-            pulse.lineTo(x + 3, 44)
-            pulse.lineTo(hi - 3, 44)
-            pulse.lineTo(hi, 48)
-            pulse.lineTo(hi, 71)
-            pulse.closeSubpath()
-            p.fillPath(pulse.translated(1.5, 2), QColor(0, 0, 0, 200))
-            red = QLinearGradient(0, 44, 0, 72)
-            red.setColorAt(0, QColor("#ffc2cb"))
-            red.setColorAt(0.13, QColor("#ff526a"))
-            red.setColorAt(0.55, QColor("#c72043"))
-            red.setColorAt(1, QColor("#68152d"))
-            p.fillPath(pulse, red)
-            p.setBrush(Qt.BrushStyle.NoBrush)
-            p.setPen(QPen(QColor("#f24c64"), 1))
-            p.drawPath(pulse)
-            p.setPen(QPen(QColor(255, 235, 239, 110), 1))
-            p.drawLine(QPointF(x + 3, 46), QPointF(hi - 3, 46))
-
-    def paintEvent(self, _event):
-        dpr = self.devicePixelRatioF()
-        cache_key = (self.width(), self.height(), round(dpr, 4), self.interval, self.pulse)
-        if cache_key != self._background_key or self._background is None:
-            background = QPixmap(
-                max(1, round(self.width() * dpr)), max(1, round(self.height() * dpr))
-            )
-            background.setDevicePixelRatio(dpr)
-            background.fill(Qt.GlobalColor.transparent)
-            painter = QPainter(background)
-            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-            self._paint_stationary(painter)
-            painter.end()
-            self._background = background
-            self._background_key = cache_key
-        p = QPainter(self)
-        p.drawPixmap(0, 0, self._background)
-        if self.running:
-            p.setRenderHint(QPainter.RenderHint.Antialiasing)
-            w = self.width()
-            left, right = 7, max(38, w - 7)
-            width = right - left
-            x = left + width * self.phase
-            glow = QRadialGradient(x, 72, 15)
-            glow.setColorAt(0, QColor(255, 103, 126, 125))
-            glow.setColorAt(1, QColor(255, 60, 90, 0))
+        panel = QRectF(0.5, 22.5, max(1, w - 1), max(1, h - 50))
+        p.setPen(QPen(QColor("#403641"), 1))
+        p.setBrush(QColor("#0e1016"))
+        p.drawRoundedRect(panel, 7, 7)
+        plot = panel.adjusted(6, 5, -6, -7)
+        if plot.width() <= 1 or plot.height() <= 1:
+            p.end()
+            return
+        p.setPen(QPen(QColor("#5c4b58"), 1))
+        p.drawLine(plot.bottomLeft(), plot.bottomRight())
+        if self.edges:
+            now = time.perf_counter()
+            cutoff = now - self.WINDOW
+            start = None
+            p.save()
+            p.setClipRect(plot)
             p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(glow)
-            p.drawEllipse(QRectF(x - 15, 57, 30, 30))
-            bead = QRadialGradient(x - 1, 69, 6)
-            bead.setColorAt(0, QColor("#ffffff"))
-            bead.setColorAt(0.36, QColor("#ff98a7"))
-            bead.setColorAt(1, QColor("#bd1b38"))
-            p.setBrush(bead)
-            p.setPen(QPen(QColor("#ff8d9e"), 1))
-            p.drawEllipse(QRectF(x - 4, 68, 8, 8))
+            p.setBrush(QColor("#be5c74"))
+            for stamp, pressed in (*self.edges, (now, False)):
+                if pressed:
+                    start = stamp
+                elif start is not None:
+                    if stamp >= cutoff:
+                        x1 = (
+                            plot.left() + (max(cutoff, start) - cutoff) / self.WINDOW * plot.width()
+                        )
+                        x2 = plot.left() + (min(now, stamp) - cutoff) / self.WINDOW * plot.width()
+                        p.drawRect(QRectF(x1, plot.top(), max(1.5, x2 - x1), plot.height()))
+                    start = None
+            p.restore()
         p.end()
 
 
@@ -544,147 +544,124 @@ class MonoWalker(QWidget):
 
 
 class GlossButton(QPushButton):
-    """Raised control with a clipped, slowly travelling specular highlight."""
+    """Smooth control with a tactile press and a single, hover-triggered shine."""
 
     COLOURS = {
-        "primary": ("#ff7182", "#d72240", "#7c1025", "#ff9daa"),
-        "connect": ("#9e5362", "#5b2531", "#30141d", "#dc8491"),
-        "secondary": ("#55535e", "#29272e", "#15161c", "#b58c98"),
-        "danger": ("#794353", "#40212a", "#211419", "#ae6a7a"),
+        "primary": ("#88384a", "#4a1b28", "#b86578"),
+        "connect": ("#6c3543", "#351a26", "#a96376"),
+        "secondary": ("#393a43", "#202127", "#686670"),
+        "danger": ("#5c333d", "#301d25", "#8a5a66"),
     }
 
     def __init__(self, text, role, parent=None):
         super().__init__(text, parent)
         self.role = role
         self.setObjectName(role)
-        self.setMouseTracking(True)
-        self._shine_visible = False
-        self.shine_timer = QTimer(self)
-        self.shine_timer.timeout.connect(self._advance_shine)
-        self.shine_timer.start(80)
+        self.setAttribute(Qt.WidgetAttribute.WA_Hover)
 
-    def _advance_shine(self):
-        phase = self._shine_phase()
-        shining = phase < 0.27
-        connected = self.role == "connect" and self.text() == "CONNECTED"
-        if self.isVisible() and (shining or self._shine_visible or connected):
-            self.update()
-        self._shine_visible = shining
+        self.press_motion = QVariantAnimation(self)
+        self.press_motion.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self._press_depth = 0.0
+        self.press_motion.valueChanged.connect(self._set_press_depth)
+        self.pressed.connect(lambda: self._animate_press(1.0, 75))
+        self.released.connect(lambda: self._animate_press(0.0, 150))
 
-    def _shine_phase(self):
-        offset = {"primary": 0, "connect": 1150, "secondary": 2250, "danger": 3200}[self.role]
-        return (time.monotonic() * 1000 + offset) % 5700 / 5700
+        self.shine_motion = QVariantAnimation(self)
+        self.shine_motion.setDuration(520)
+        self.shine_motion.setStartValue(0.0)
+        self.shine_motion.setEndValue(1.0)
+        self.shine_motion.valueChanged.connect(self._set_shine_position)
+        self.shine_motion.finished.connect(self._clear_shine)
+        self._shine_position = None
+
+    def _set_press_depth(self, depth):
+        self._press_depth = depth
+        self.update()
+
+    def _animate_press(self, target, duration):
+        self.press_motion.stop()
+        self.press_motion.setDuration(duration)
+        self.press_motion.setStartValue(self._press_depth)
+        self.press_motion.setEndValue(target)
+        self.press_motion.start()
+
+    def _set_shine_position(self, position):
+        self._shine_position = position
+        self.update()
+
+    def _clear_shine(self):
+        self._shine_position = None
+        self.update()
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.EnabledChange and not self.isEnabled():
+            self.press_motion.stop()
+            self.shine_motion.stop()
+            self._press_depth = 0.0
+            self._clear_shine()
 
     def enterEvent(self, event):
         super().enterEvent(event)
+        if self.isEnabled():
+            self.shine_motion.stop()
+            self._shine_position = 0.0
+            self.shine_motion.start()
         self.update()
 
     def leaveEvent(self, event):
         super().leaveEvent(event)
-        self.update()
+        self.shine_motion.stop()
+        self._clear_shine()
 
     def paintEvent(self, event):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        width, height = self.width(), self.height()
         enabled, pressed = self.isEnabled(), self.isDown()
+        depression = max(0.45 if pressed else 0.0, self._press_depth) if enabled else 0.0
         hovering = self.underMouse() and enabled
-        top, middle, bottom, edge = self.COLOURS[self.role]
+        top, bottom, edge = self.COLOURS[self.role]
         if not enabled:
-            top, middle, bottom, edge = ("#363038", "#29252b", "#211e23", "#57414a")
-
-        # Recessed shadow below the lower rim supplies the physical depth.
-        shadow = QPainterPath()
-        shadow.addRect(QRectF(3, 5, width - 6, height - 5))
-        p.fillPath(shadow, QColor(0, 0, 0, 165 if enabled else 65))
-        shift = 2 if pressed else 0
-        face = QRectF(1.5, 1.5 + shift, width - 3, height - 6)
-        shape = QPainterPath()
-        shape.moveTo(face.left(), face.top() + 9)
-        shape.lineTo(face.left() + 9, face.top())
-        shape.lineTo(face.right() - 12, face.top())
-        shape.lineTo(face.right(), face.top() + 12)
-        shape.lineTo(face.right(), face.bottom() - 9)
-        shape.lineTo(face.right() - 9, face.bottom())
-        shape.lineTo(face.left() + 12, face.bottom())
-        shape.lineTo(face.left(), face.bottom() - 12)
-        shape.closeSubpath()
-        fill = QLinearGradient(0, face.top(), 0, face.bottom())
-        fill.setColorAt(0, QColor(top).lighter(118 if hovering else 100))
-        fill.setColorAt(0.47, QColor(middle))
-        fill.setColorAt(1, QColor(bottom))
-        p.fillPath(shape, fill)
-
-        p.save()
-        p.setClipPath(shape)
-        lip = QLinearGradient(0, face.top(), 0, face.top() + height * 0.46)
-        lip.setColorAt(0, QColor(255, 255, 255, 61 if enabled else 14))
-        lip.setColorAt(0.25, QColor(255, 255, 255, 22 if enabled else 5))
-        lip.setColorAt(1, QColor(255, 255, 255, 0))
-        p.fillRect(QRectF(2, face.top() + 1, width - 4, height * 0.46), lip)
-        p.setPen(QPen(QColor(255, 226, 231, 68 if enabled else 14), 1))
-        p.drawLine(QPointF(12, face.top() + 2), QPointF(width - 12, face.top() + 2))
-
-        # A short sweep, followed by a quiet pause, avoids a constant flashing UI.
-        if not pressed:
-            phase = self._shine_phase()
-            if phase < 0.27:
-                travel = phase / 0.27
-                x = -width * 0.35 + travel * width * 1.7
-                span = max(30, width * 0.24)
-                p.save()
-                p.translate(x, 0)
-                p.shear(0.32, 0)
-                gleam = QLinearGradient(-span, 0, span, 0)
-                gleam.setColorAt(0, QColor(255, 244, 246, 0))
-                gleam.setColorAt(
-                    0.5, QColor(255, 244, 246, 72 if hovering else 43 if enabled else 27)
-                )
-                gleam.setColorAt(1, QColor(255, 244, 246, 0))
-                p.fillRect(QRectF(-span, 0, span * 2, height), gleam)
-                p.restore()
-        p.restore()
-
-        p.setPen(QPen(QColor(edge), 1.2))
-        p.drawPath(shape)
-        p.setPen(QPen(QColor(255, 255, 255, 35 if enabled else 10), 1))
-        p.drawLine(QPointF(12, face.top() + 4), QPointF(width - 19, face.top() + 4))
-        p.setPen(QPen(QColor("#ff5068" if enabled else "#66515b"), 2))
-        p.drawLine(QPointF(14, face.top() + 2), QPointF(min(width - 26, 52), face.top() + 2))
-        p.setPen(
-            QPen(QColor(255, 110, 132, 185) if self.hasFocus() else QColor(21, 8, 12, 165), 1.4)
+            top, bottom, edge = "#29272e", "#1b1a20", "#48414a"
+        face = QRectF(self.rect()).adjusted(1.5, 1.5, -1.5, -4.0).translated(0, 2.5 * depression)
+        finish = QLinearGradient(0, face.top(), 0, face.bottom())
+        finish.setColorAt(
+            0, QColor(top).lighter(110 if hovering else 100).darker(100 + round(18 * depression))
         )
-        p.drawLine(QPointF(9, face.bottom() + 1.5), QPointF(width - 9, face.bottom() + 1.5))
-        p.setPen(QColor("#fff8f9" if enabled else "#8e7981"))
+        finish.setColorAt(
+            1, QColor(bottom).lighter(108 if hovering else 100).darker(100 + round(18 * depression))
+        )
+        p.setBrush(finish)
+        p.setPen(QPen(QColor(edge), 1))
+        p.drawRoundedRect(face, 8, 8)
+        if enabled and self._shine_position is not None:
+            shine = self._shine_position
+            x = face.left() - 35 + (face.width() + 70) * shine
+            gradient = QLinearGradient(x - 20, 0, x + 20, 0)
+            gradient.setColorAt(0, QColor(255, 226, 238, 0))
+            gradient.setColorAt(0.5, QColor(255, 226, 238, 32))
+            gradient.setColorAt(1, QColor(255, 226, 238, 0))
+            mask = QPainterPath()
+            mask.addRoundedRect(face.adjusted(1, 1, -1, -1), 7, 7)
+            p.save()
+            p.setClipPath(mask)
+            p.fillRect(face, gradient)
+            p.restore()
+        if enabled and self.hasFocus():
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.setPen(QPen(QColor("#f6adbd"), 1))
+            p.drawRoundedRect(face.adjusted(2, 2, -2, -2), 6, 6)
+
         font = self.font()
         font.setBold(True)
         font.setPointSize(11 if self.role == "primary" else 10)
-        font.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 0.8)
+        font.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 0.45)
         p.setFont(font)
-        text_rect = face.translated(0, 1 if pressed else 0)
-        connected = self.role == "connect" and self.text() == "CONNECTED"
-        if connected:
-            pulse = (1 + math.sin(time.monotonic() * 2.0 * math.pi / 2.5)) / 2
-            # Restrict the breathing red halo to the lettering, keeping the
-            # disconnected button's normal raised styling and shine intact.
-            for radius, alpha in ((5, 16), (3, 35), (1, 68)):
-                p.setPen(QColor(255, 32, 62, int(alpha + alpha * pulse)))
-                for dx, dy in ((-radius, 0), (radius, 0), (0, -radius), (0, radius)):
-                    p.drawText(
-                        text_rect.translated(dx, dy), Qt.AlignmentFlag.AlignCenter, self.text()
-                    )
-        p.setPen(QColor(5, 3, 8, 210))
-        p.drawText(text_rect.translated(0, 2), Qt.AlignmentFlag.AlignCenter, self.text())
-        p.setPen(QColor(255, 213, 221, 92 if enabled or connected else 18))
-        p.drawText(text_rect.translated(0, -1), Qt.AlignmentFlag.AlignCenter, self.text())
-        ink = QLinearGradient(0, text_rect.top() + 8, 0, text_rect.bottom() - 5)
-        ink.setColorAt(0, QColor("#ffc8d0" if connected else "#ffffff" if enabled else "#a38c95"))
-        ink.setColorAt(
-            0.48, QColor("#ff5b72" if connected else "#fff0f2" if enabled else "#8e7981")
-        )
-        ink.setColorAt(1, QColor("#b71d38" if connected else "#cdb8c0" if enabled else "#66565e"))
-        p.setPen(QPen(ink, 1))
-        p.drawText(text_rect, Qt.AlignmentFlag.AlignCenter, self.text())
+        ink = "#fff2f5" if enabled else "#a49ca5"
+        if self.role == "connect" and self.text() == "CONNECTED":
+            ink = "#ffd5dd"
+        p.setPen(QColor(ink))
+        p.drawText(face.adjusted(7, 0, -7, 0), Qt.AlignmentFlag.AlignCenter, self.text())
         p.end()
 
 
@@ -830,12 +807,41 @@ class RootSurface(QWidget):
         p.end()
 
 
+class RoundInfoButton(QPushButton):
+    """A circular info control, independent of platform button styling."""
+
+    def __init__(self, parent=None):
+        super().__init__("i", parent)
+        self.setStyleSheet(
+            "QPushButton { min-height: 21px; max-height: 21px; padding: 0; border: 0; }"
+        )
+        self.setFixedSize(21, 21)
+        self.setAttribute(Qt.WidgetAttribute.WA_LayoutUsesWidgetRect)
+        self.setAttribute(Qt.WidgetAttribute.WA_Hover)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+    def paintEvent(self, event):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        faces = "#7a1a2f" if self.isDown() else "#b93754" if self.underMouse() else "#92243e"
+        ring = "#ffafbc" if self.hasFocus() else "#d9506c"
+        p.setBrush(QColor(faces))
+        p.setPen(QPen(QColor(ring), 1))
+        circle = QRectF(1.5, 1.5, 18, 18)
+        p.drawEllipse(circle)
+        font = QFont("Segoe UI", 9, QFont.Weight.Bold)
+        p.setFont(font)
+        p.setPen(QColor("#fff0f3"))
+        p.drawText(circle, Qt.AlignmentFlag.AlignCenter, "i")
+        p.end()
+
+
 class FooterRail(QWidget):
     """A shallow footer housing for keyboard guidance and product identity."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setFixedHeight(30)
+        self.setFixedHeight(39)
 
     def paintEvent(self, event):
         p = QPainter(self)
@@ -860,10 +866,6 @@ class FooterRail(QWidget):
         p.drawPath(shape)
         p.setPen(QPen(QColor(255, 255, 255, 42), 1))
         p.drawLine(QPointF(12, 3), QPointF(w - 15, 3))
-        p.setPen(QPen(QColor("#e12d49"), 1.5))
-        s = self.height() / 30
-        p.drawLine(QPointF(8 * s, h - 4 * s), QPointF(75 * s, h - 4 * s))
-        p.drawLine(QPointF(w - 75 * s, h - 4 * s), QPointF(w - 10 * s, h - 4 * s))
         p.end()
 
 
@@ -893,10 +895,6 @@ class ChromePanel(QFrame):
         self._static_panel = None
         self._static_key = None
         super().resizeEvent(event)
-        if self.kind == "header" and hasattr(self, "window_controls"):
-            right = self.window_controls.property("dock_right") or 28
-            top = self.window_controls.property("dock_top") or 13
-            self.window_controls.move(self.width() - self.window_controls.width() - right, top)
 
     def _paint_static(self, p):
         """Complex bevels, gradients and markings never change between frames."""
@@ -968,30 +966,6 @@ class ChromePanel(QFrame):
             # The upper rail descends into a full-width right-hand control dock.
             p.setPen(QPen(QColor("#74717a"), 2))
             p.drawLine(QPoint(rail_end, 5), QPoint(rail_end + 15, 17))
-        # Reference-image accent anchors, independent of the content layouts.
-        scale = min(1.0, max(0.66, self.window().width() / 1618))
-        p.setPen(QPen(QColor("#e21d38"), 2 * scale))
-        top = 36 if self.kind == "header" else 32
-        if self.kind != "header":
-            p.drawLine(QPointF(29 * scale, top * scale), QPointF(162 * scale, top * scale))
-        if self.kind != "header":
-            p.drawLine(QPointF(w - 40 * scale, 36 * scale), QPointF(w - 17 * scale, 36 * scale))
-            p.drawLine(QPointF(w - 17 * scale, 36 * scale), QPointF(w - 17 * scale, 67 * scale))
-            left = 19 if self.kind == "art" else 27
-            lower = 27 if self.kind == "monitor" else 25
-            p.drawLine(
-                QPointF(left * scale, h - (lower + 27) * scale),
-                QPointF(left * scale, h - lower * scale),
-            )
-            p.drawLine(
-                QPointF(left * scale, h - lower * scale),
-                QPointF((left + 52) * scale, h - lower * scale),
-            )
-            right_lower = 18 if self.kind == "config" else 24
-            p.drawLine(
-                QPointF(w - 190 * scale, h - right_lower * scale),
-                QPointF(w - 43 * scale, h - right_lower * scale),
-            )
 
     def paintEvent(self, event):
         dpr = self.devicePixelRatioF()
@@ -1256,7 +1230,7 @@ class CreatorCredit(DepthLabel):
     """Reveal the creator's name after fifty deliberate clicks on the credit."""
 
     SECRET = "亗--DムNKラY--亗"
-    REVEALED = "Created by Dane V"
+    REVEALED = "Created by Dava2K7"
 
     def __init__(self):
         super().__init__(self.SECRET)
@@ -1265,6 +1239,8 @@ class CreatorCredit(DepthLabel):
         families = QFontDatabase.applicationFontFamilies(font_id) if font_id >= 0 else []
         self.font_family = families[0] if families else "Segoe UI Symbol"
         self.setFont(QFont(self.font_family))
+        self._hidden_font_family = self.font_family
+        self._hidden_style = self.styleSheet()
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.click_count = 0
         self.reveal_timer = QTimer(self)
@@ -1272,6 +1248,9 @@ class CreatorCredit(DepthLabel):
         self.reveal_timer.timeout.connect(self._hide_credit)
 
     def _hide_credit(self):
+        self.font_family = self._hidden_font_family
+        self.setFont(QFont(self.font_family))
+        self.setStyleSheet(self._hidden_style)
         self.setText(self.SECRET)
         self.click_count = 0
         self.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -1283,6 +1262,10 @@ class CreatorCredit(DepthLabel):
             if self.click_count < 50:
                 self.click_count += 1
                 if self.click_count == 50:
+                    self._hidden_style = self.styleSheet()
+                    self.font_family = "Segoe UI"
+                    self.setFont(QFont(self.font_family))
+                    self.setStyleSheet(f'{self._hidden_style} font-family: "Segoe UI";')
                     self.setText(self.REVEALED)
                     self.setCursor(Qt.CursorShape.ArrowCursor)
                     self.reveal_timer.start(5000)
@@ -1354,9 +1337,9 @@ QLabel#footer { color: #b8aab2; font-family: 'Consolas'; font-size: 10px; }
 /* Explicit affordances: interactive footer captions should look like buttons. */
 QPushButton#footerInfoText, QPushButton#footerAction {
     color: #f0c1cb;
-    font-family: 'Consolas'; font-size: 10px; font-weight: 700;
+    font-family: 'Consolas'; font-size: 11px; font-weight: 700;
     border: 1px solid #833447; border-radius: 5px;
-    background: #28171e; padding: 0px 9px; min-height: 0px;
+    background: #28171e; padding: 0px 9px; min-height: 21px; max-height: 21px;
 }
 QPushButton#footerInfoText:hover, QPushButton#footerAction:hover {
     color: #fff3f5; border-color: #ef617b; background: #502331;
@@ -1460,29 +1443,42 @@ class Clicker(QMainWindow):
         header = ChromePanel("header")
         header.setFixedHeight(91)
         hb = QHBoxLayout(header)
-        hb.setContentsMargins(25, 22, 23, 11)
+        hb.setContentsMargins(25, 11, 28, 11)
         hb.setSpacing(14)
         self.header_layout = hb
         brand = QVBoxLayout()
         brand.setSpacing(0)
+        brand.setContentsMargins(0, 4, 0, 0)  # Two-pixel optical nudge down.
         self.brand_line = label("DROID TYCOON", "brandLine")
         self.brand_line.setAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter)
         self.product_title = label("DROIDOPS", "headerTitle")
         self.product_title.setAlignment(
             Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter
         )
+        brand.addStretch()
         brand.addWidget(self.brand_line)
         brand.addWidget(self.product_title)
+        brand.addStretch()
         hb.addLayout(brand)
         hb.addStretch()
-        hb.addWidget(
-            label("VIRTUAL INPUT   //   XBOX 360", "code"), 0, Qt.AlignmentFlag.AlignBottom
-        )
-        hb.addSpacing(16)
+        self.header_input_status = QWidget(header)
+        status_stack = QVBoxLayout(self.header_input_status)
+        status_stack.setContentsMargins(0, 0, 4, 0)
+        status_stack.setSpacing(2)
+        status_row = QHBoxLayout()
+        status_row.setSpacing(7)
+        status_row.addStretch(1)
         self.orb = ModeIndicator()
-        hb.addWidget(self.orb, 0, Qt.AlignmentFlag.AlignBottom)
         self.badge = label("OFFLINE", "badge")
-        hb.addWidget(self.badge, 0, Qt.AlignmentFlag.AlignBottom)
+        status_row.addWidget(self.orb, 0, Qt.AlignmentFlag.AlignVCenter)
+        status_row.addWidget(self.badge, 0, Qt.AlignmentFlag.AlignVCenter)
+        status_stack.addLayout(status_row)
+        self.controller_caption = label("VIRTUAL INPUT   //   XBOX 360", "code")
+        self.controller_caption.setAlignment(
+            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+        )
+        status_stack.addWidget(self.controller_caption)
+        hb.addWidget(self.header_input_status, 0, Qt.AlignmentFlag.AlignVCenter)
         self.header = header
         controls = FrameControlBar(header)
         row = controls.layout()
@@ -1499,8 +1495,7 @@ class Clicker(QMainWindow):
             button.clicked.connect(handler)
             row.addWidget(button)
         header.window_controls = controls
-        controls.move(header.width() - controls.width() - 28, 13)
-        controls.raise_()
+        hb.addWidget(controls, 0, Qt.AlignmentFlag.AlignVCenter)
         outer.addWidget(header)
 
         body = QHBoxLayout()
@@ -1651,6 +1646,12 @@ class Clicker(QMainWindow):
         linecol = QVBoxLayout()
         linecol.setSpacing(0)
         self.visual = PulseCanvas()
+        trace_key = "appearance/pulseGlow"
+        self.visual.trace_switch.setChecked(self.settings.value(trace_key, True, type=bool))
+        self.visual.trace_switch.toggled.connect(
+            lambda enabled: self.settings.setValue(trace_key, enabled)
+        )
+        self.events.trace_edge.connect(self.visual.record_edge, Qt.ConnectionType.QueuedConnection)
         linecol.addWidget(self.visual)
         signal.addLayout(linecol, 1)
         self.mono = MonoWalker()
@@ -1684,9 +1685,11 @@ class Clicker(QMainWindow):
         self.credit_btn.clicked.connect(self.credit_dialog.open_panel)
         self.drop_btn = GlossButton("TIMERS/ALERTS", "secondary")
         self.drop_btn.setToolTip("World Mission and Rebirth alerts, plus the Droid Drop overlay")
-        self.cb23_btn = GlossButton("CB-23 LOOP", "secondary")
+        self.cb23_btn = GlossButton("F9  ·  CB-23 LOOP", "secondary")
+        self.cb23_btn.setToolTip("Open CB-23 settings. F9 starts the loop with saved settings.")
         self.cb23_btn.clicked.connect(self.configure_cb23)
-        self.stop_btn = GlossButton("■   STOP", "danger")
+        self.stop_btn = GlossButton("F8  ·  STOP", "danger")
+        self.stop_btn.setToolTip("Stop the current action (F8)")
         self.stop_btn.setEnabled(False)
         self.stop_btn.clicked.connect(self.stop)
         for button in (
@@ -1706,12 +1709,6 @@ class Clicker(QMainWindow):
         self.footer_bar = footerBar
         footer = QHBoxLayout(footerBar)
         footer.setContentsMargins(17, 5, 17, 5)
-        # Document the F10 shortcut, then show a proper footer action button
-        # and red circled-i info control; no redundant live ON/OFF label.
-        footer.addWidget(
-            label("F8  /  STOP     F9  /  CB-23 LOOP     F10  /  TEST LEFT TURN", "footer")
-        )
-        footer.addSpacing(10)
         # The label itself is an actionable button; both this and the red
         # circled-i control open the same guide. No duplicate live status here.
         self.watch_status_info_text_btn = QPushButton("DROID WATCH INFO")
@@ -1720,28 +1717,23 @@ class Clicker(QMainWindow):
         self.watch_status_info_text_btn.setToolTip("Open the complete Droid Watch status guide")
         self.watch_status_info_text_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.watch_status_info_text_btn.clicked.connect(self.show_watch_status_info)
-        footer.addWidget(self.watch_status_info_text_btn)
-        self.watch_status_info_btn = QPushButton("i")
+        self.watch_status_info_btn = RoundInfoButton()
         self.watch_status_info_btn.setObjectName("watchStatusInfo")
         self.watch_status_info_btn.setAccessibleName("Droid Watch status information")
         self.watch_status_info_btn.setToolTip("Open the complete Droid Watch status guide")
-        self.watch_status_info_btn.setFixedSize(20, 20)
-        self.watch_status_info_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.watch_status_info_btn.setStyleSheet(
-            "QPushButton#watchStatusInfo { color: #ffe4e8; font-family: 'Segoe UI'; "
-            "font-size: 12px; font-weight: 800; border: 1px solid #dc415b; "
-            "border-radius: 10px; background: #a22642; padding: 0px; min-height: 0px; } "
-            "QPushButton#watchStatusInfo:hover { background: #cb3e5b; border-color: #ffa0b0; } "
-            "QPushButton#watchStatusInfo:pressed { background: #7a1a2f; }"
-        )
         self.watch_status_info_btn.clicked.connect(self.show_watch_status_info)
-        footer.addWidget(self.watch_status_info_btn)
+        footer.addWidget(self.watch_status_info_btn, 0, Qt.AlignmentFlag.AlignVCenter)
+        info_actions = QHBoxLayout()
+        info_actions.setContentsMargins(0, 2, 0, 0)
+        info_actions.addWidget(self.watch_status_info_text_btn, 0, Qt.AlignmentFlag.AlignVCenter)
+        footer.addLayout(info_actions)
         self.timer_status = QPushButton("TIMERS OFF")
         self.timer_status.setObjectName("footerAction")
-        self.timer_status.setFixedHeight(18)
+        self.timer_status.setFixedHeight(23)
+        self.timer_status.setAttribute(Qt.WidgetAttribute.WA_LayoutUsesWidgetRect)
         self.timer_status.setMinimumWidth(190)
         self.timer_status.setCursor(Qt.CursorShape.PointingHandCursor)
-        footer.addWidget(self.timer_status)
+        info_actions.addWidget(self.timer_status, 0, Qt.AlignmentFlag.AlignVCenter)
         # Keep the state available for the full info popup, but show its live
         # status only once: on the primary Droid Watch action button.
         self._watch_footer_state = "OFF"
@@ -1753,7 +1745,10 @@ class Clicker(QMainWindow):
         self.input_test_btn.setObjectName("footerAction")
         self.input_test_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.input_test_btn.clicked.connect(self.test_pulse)
-        footer.addWidget(self.input_test_btn)
+        right_actions = QHBoxLayout()
+        right_actions.setContentsMargins(0, 2, 0, 0)
+        right_actions.addWidget(self.input_test_btn, 0, Qt.AlignmentFlag.AlignVCenter)
+        footer.addLayout(right_actions)
         self.alert_history_btn = QPushButton("HISTORY  0")
         self.alert_history_btn.setToolTip("View time-stamped droid alarms in this session only")
         self.alert_history_btn.setObjectName("footerAction")
@@ -1762,13 +1757,14 @@ class Clicker(QMainWindow):
         self.droid_alert.history_changed.connect(
             lambda count: self.alert_history_btn.setText(f"HISTORY  {count}")
         )
-        footer.addWidget(self.alert_history_btn)
+        right_actions.addWidget(self.alert_history_btn, 0, Qt.AlignmentFlag.AlignVCenter)
         for button in (
             self.watch_status_info_text_btn,
             self.input_test_btn,
             self.alert_history_btn,
         ):
-            button.setFixedHeight(18)
+            button.setFixedHeight(23)
+            button.setAttribute(Qt.WidgetAttribute.WA_LayoutUsesWidgetRect)
         outer.addWidget(footerBar)
         self.update_visual()
         self.update_alarm_button(self.droid_alert.state)
@@ -1832,11 +1828,8 @@ class Clicker(QMainWindow):
         self.outer_layout.setSpacing(round(8 + 14 * t))
         self.header.setFixedHeight(round(91 + 141 * t))
         self.header_layout.setContentsMargins(
-            round(25 + 46 * t), round(22 + 20 * t), 23, round(11 + 29 * t)
+            round(25 + 46 * t), round(11 + 29 * t), round(28 + 78 * t), round(11 + 29 * t)
         )
-        brand_width = round(266 + 172 * t)
-        self.brand_line.setFixedWidth(brand_width)
-        self.product_title.setFixedWidth(brand_width)
         self.body_layout.setSpacing(round(11 + 6 * t))
         self.identity_panel.setFixedWidth(round(375 + 548 * t))
         # The droid panel fills the full body row, matching the bottom of
@@ -1845,6 +1838,16 @@ class Clicker(QMainWindow):
             round(24 + 34 * t), round(24 + 65 * t), round(24 + 20 * t), round(22 + 52 * t)
         )
         self.identity_layout.setSpacing(round(6 + 17 * t))
+        # The header and artwork column share the outer left edge.
+        art_margins = self.identity_layout.contentsMargins()
+        brand_width = (
+            self.identity_panel.width()
+            + art_margins.left()
+            - art_margins.right()
+            - 2 * self.header_layout.contentsMargins().left()
+        )
+        self.brand_line.setFixedWidth(brand_width)
+        self.product_title.setFixedWidth(brand_width)
         self.art.setFixedHeight(420)
         self.status_panel.setFixedHeight(round(103 + 143 * t))
         self.status_layout.setContentsMargins(
@@ -1885,7 +1888,7 @@ class Clicker(QMainWindow):
         self.mono.setFixedSize(round(100 + 100 * t), round(125 + 85 * t))
         self.right_layout.invalidate()
         self.actions_layout.setSpacing(round(9 + 12 * t))
-        self.footer_bar.setFixedHeight(round(30 + 43 * t))
+        self.footer_bar.setFixedHeight(round(39 + 43 * t))
         for button in (
             self.watch_btn,
             self.start_btn,
@@ -1918,18 +1921,11 @@ class Clicker(QMainWindow):
         ):
             button.setStyleSheet(f"QPushButton {{ min-height: {button_min}px; }}")
         self.header.window_controls.setFixedSize(round(140 + 201 * t), round(34 + 57 * t))
-        dock_right = round(28 + 78 * t)
-        dock_top = round(13 + 37 * t)
-        self.header.window_controls.setProperty("dock_right", dock_right)
-        self.header.window_controls.setProperty("dock_top", dock_top)
         self.header.window_controls.layout().setContentsMargins(
             round(4 + 1 * t), round(2 + 5 * t), round(4 + 1 * t), round(2 + 5 * t)
         )
         for button in self.header.window_controls.findChildren(FrameControlButton):
             button.setFixedSize(round(44 + 69 * t), round(30 + 40 * t))
-        self.header.window_controls.move(
-            self.header.width() - self.header.window_controls.width() - dock_right, dock_top
-        )
         # Keep typography aligned with the fixed panel and control geometry.
         ratio = min(1.0, t / 0.348)
         target_sizes = {
@@ -2136,7 +2132,9 @@ class Clicker(QMainWindow):
                 changes = []
                 if pressed:
                     self.press(control)
-                    changes.append((time.perf_counter() + duration, None))
+                    press_at = time.perf_counter()
+                    changes.append((press_at + duration, None))
+                    self.events.trace_edge.emit(True, press_at)
                 if nudge:
                     moving = True
                     self.move_stick(NUDGE_STRENGTH)
@@ -2156,6 +2154,7 @@ class Clicker(QMainWindow):
                     if vertical is None:
                         self.release(control)
                         pressed = False
+                        self.events.trace_edge.emit(False, time.perf_counter())
                     else:
                         self.move_stick(vertical)
                         moving = vertical != 0.0
@@ -2166,6 +2165,7 @@ class Clicker(QMainWindow):
                 finally:
                     if pressed:
                         self.release(control)
+                        self.events.trace_edge.emit(False, time.perf_counter())
 
     def test_pulse(self):
         if self.running or not self.connect_pad():
@@ -2311,7 +2311,7 @@ class Clicker(QMainWindow):
 
         actions = QHBoxLayout()
         for title, action in (
-            ("Test Left Turn", lambda: launch(True)),
+            ("F10  ·  Test Left Turn", lambda: launch(True)),
             ("Start Loop", lambda: launch(False)),
             ("Save Settings", save_settings),
             ("Cancel", dialog.reject),
