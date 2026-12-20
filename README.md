@@ -4,7 +4,9 @@ DroidOps is my Windows companion app for Droid Tycoon. It brings Droid Watch rar
 
 **Current version: 1.0.57 · Work In Progress · MIT open source**
 
-![Danksy DroidOps dashboard with the new Credit Target button](docs/assets/droidops-1.0.55-dashboard.png)
+![Danksy DroidOps 1.0.57 dashboard with Auto Scrap, Credit Target and Timers/Alerts](docs/assets/droidops-1.0.57/dashboard.png)
+
+[See the individual feature windows](#screenshots)
 
 [Watch the 45-second Credit Target walkthrough](https://dava2k7.github.io/Droid-Tycoon-DroidOps/#video)
 
@@ -28,6 +30,73 @@ GitHub's **Source code** downloads are for the source project. Choose the **Wind
 - **Session history:** see the alerts detected since opening the app.
 - **Compact interface:** a fixed window, personalised droid artwork and clear access to the main controls.
 
+## Screenshots
+
+Open a feature to see its DroidOps 1.0.57 layout. These images show the actual Qt interface rendered on Linux with no game session running. Windows fonts and window borders may differ.
+
+<details>
+<summary><strong>Timers/Alerts menu</strong></summary>
+
+![DroidOps 1.0.57: Timers/Alerts menu](docs/assets/droidops-1.0.57/timers-alerts.png)
+
+</details>
+
+<details>
+<summary><strong>Droid Drop Timer</strong></summary>
+
+![DroidOps 1.0.57: Droid Drop Timer](docs/assets/droidops-1.0.57/droid-drop-timer.png)
+
+</details>
+
+<details>
+<summary><strong>World Mission Timer</strong></summary>
+
+![DroidOps 1.0.57: World Mission Timer](docs/assets/droidops-1.0.57/world-mission.png)
+
+</details>
+
+<details>
+<summary><strong>Rebirth Alert</strong></summary>
+
+![DroidOps 1.0.57: Rebirth Alert](docs/assets/droidops-1.0.57/rebirth-alert.png)
+
+</details>
+
+<details>
+<summary><strong>Droid Watch</strong></summary>
+
+![DroidOps 1.0.57: Droid Watch](docs/assets/droidops-1.0.57/droid-watch.png)
+
+</details>
+
+<details>
+<summary><strong>Credit Target</strong></summary>
+
+![DroidOps 1.0.57: Credit Target](docs/assets/droidops-1.0.57/credit-target.png)
+
+</details>
+
+<details>
+<summary><strong>Auto Scrap (dashboard controls)</strong></summary>
+
+![DroidOps 1.0.57: Auto Scrap (dashboard controls)](docs/assets/droidops-1.0.57/dashboard.png)
+
+</details>
+
+<details>
+<summary><strong>CB-23 Loop</strong></summary>
+
+![DroidOps 1.0.57: CB-23 Loop](docs/assets/droidops-1.0.57/cb23-loop.png)
+
+</details>
+
+<details>
+<summary><strong>Session History</strong></summary>
+
+![DroidOps 1.0.57: Session History](docs/assets/droidops-1.0.57/session-history.png)
+
+</details>
+
 ## Quick guides
 
 Open a feature for the steps. See the [full user guide](docs/USER_GUIDE.md) for troubleshooting.
@@ -40,7 +109,7 @@ Open a feature for the steps. See the [full user guide](docs/USER_GUIDE.md) for 
 <li>Tick the combinations you want and select <strong>Start Watching</strong>. Keep the notification area visible.</li>
 </ol>
 
-<p><a href="docs/assets/droid-watch.png">Droid Watch screenshot</a></p>
+<p><a href="docs/assets/droidops-1.0.57/droid-watch.png">Droid Watch screenshot</a></p>
 
 </details>
 
@@ -61,7 +130,7 @@ Open a feature for the steps. See the [full user guide](docs/USER_GUIDE.md) for 
 <li>The Playtime Reward check pauses stick nudges if a reward is ready or the timer can't be read. It does not stop the selected input or claim the reward.</li>
 </ol>
 
-<p><a href="docs/assets/droidops-1.0.55-dashboard.png">Dashboard screenshot</a></p>
+<p><a href="docs/assets/droidops-1.0.57/dashboard.png">Dashboard screenshot</a></p>
 
 </details>
 
@@ -82,7 +151,7 @@ Open a feature for the steps. See the [full user guide](docs/USER_GUIDE.md) for 
 <li>Shutdown is off by default. Save your work before arming it. A qualifying balance starts a cancellable 60-second warning after three matching or higher readings. Use <strong>Cancel shutdown</strong> to disarm it without stopping Auto Scrap.</li>
 </ol>
 
-<p><a href="docs/assets/droidops-1.0.55-credit-target.png">Credit Target screenshot</a></p>
+<p><a href="docs/assets/droidops-1.0.57/credit-target.png">Credit Target screenshot</a></p>
 
 </details>
 
@@ -125,7 +194,7 @@ Drop Timers adds an optional click-through countdown strip for Kyber, Mythic and
 - **Credit Target:** Preview the on-screen credit balance and set a target in whole credits, K, M, B, T, Qa or Qt. No controller connection is needed. Optional PC shutdown is off by default; if explicitly armed, it gives a cancellable 60-second countdown when repeated readings meet the target. Save your work before arming it. It reads the rounded balance shown by the game, not hidden digits.
 - **Auto Scrap Playtime Reward check:** Optional nudges now pause if the reward is ready to claim or the timer can't be read. Claiming the reward is manual.
 
-![Credit Target showing an example balance and shutdown off](docs/assets/droidops-1.0.55-credit-target.png)
+![Credit Target showing an example balance and shutdown off](docs/assets/droidops-1.0.57/credit-target.png)
 
 [1.0.55 release notes](docs/RELEASE_NOTES_1.0.55.md)
 
