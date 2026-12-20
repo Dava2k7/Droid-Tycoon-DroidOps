@@ -5,6 +5,7 @@ from ui_support import load_view
 import sys
 import types
 import threading
+import time
 
 
 @pytest.fixture(scope="module")
@@ -62,7 +63,65 @@ def test_footer_has_clearance_and_credit_is_centred(window):
     assert window.creator_credit.text() == window.creator_credit.SECRET
 
 
-def test_creator_easter_egg_reveals_dane_v_after_fifty_clicks(window):
+def test_action_button_has_single_hover_shine_and_tactile_press(window):
+    from PySide6.QtCore import QPointF
+    from PySide6.QtGui import QEnterEvent
+
+    button = window.cb23_btn
+    xy = QPointF(8, 8)
+    button.enterEvent(QEnterEvent(xy, xy, xy))
+    animation = button.shine_motion
+    assert animation.loopCount() == 1
+    animation.setCurrentTime(200)
+    assert 0 < button._shine_position < 1
+    animation.setCurrentTime(animation.duration())
+    assert button._shine_position is None
+
+    button.pressed.emit()
+    button.press_motion.setCurrentTime(button.press_motion.duration())
+    assert button._press_depth == 1.0
+    button.released.emit()
+    button.press_motion.setCurrentTime(button.press_motion.duration())
+    assert button._press_depth == 0.0
+
+
+def test_header_status_is_stacked_left_of_centered_window_controls(window):
+    controls = window.header.window_controls.geometry()
+    badge = window.badge.geometry()
+    caption = window.controller_caption.geometry()
+    offset = window.header_input_status.pos()
+    assert abs(controls.center().y() - window.header.rect().center().y()) <= 1
+    assert badge.bottom() < caption.top()
+    assert caption.right() + offset.x() < controls.left()
+
+
+def test_footer_text_actions_are_level(window):
+    actions = (
+        window.watch_status_info_text_btn,
+        window.timer_status,
+        window.input_test_btn,
+        window.alert_history_btn,
+    )
+    assert len({button.y() for button in actions}) == 1
+    assert len({button.height() for button in actions}) == 1
+
+
+def test_trace_can_be_disabled_without_altering_input_settings(window):
+    trace = window.visual
+    start = time.perf_counter()
+    trace.record_edge(True, start)
+    trace.record_edge(False, start + 0.045)
+    assert trace.edges and trace.timer.isActive()
+    trace.trace_switch.setChecked(False)
+    assert not trace.edges and not trace.timer.isActive()
+    trace.record_edge(True, start + 0.5)
+    assert not trace.edges and not trace.timer.isActive()
+    assert trace.pulse == window.pulse.value()
+    assert trace.interval == window.interval.value()
+    assert not window.settings.value("appearance/pulseGlow", True, type=bool)
+
+
+def test_creator_easter_egg_reveals_dava2k7_after_fifty_clicks(window):
     from PySide6.QtTest import QTest
 
     credit = window.creator_credit
@@ -70,11 +129,13 @@ def test_creator_easter_egg_reveals_dane_v_after_fifty_clicks(window):
         QTest.mouseClick(credit, Qt.MouseButton.LeftButton)
     assert credit.text() == credit.SECRET
     QTest.mouseClick(credit, Qt.MouseButton.LeftButton)
-    assert credit.text() == "Created by Dane V"
+    assert credit.text() == "Created by Dava2K7"
+    assert credit.font_family == "Segoe UI"
     assert credit.reveal_timer.isActive()
     credit.reveal_timer.timeout.emit()
     assert credit.text() == credit.SECRET
     assert credit.click_count == 0
+    assert credit.font_family == credit._hidden_font_family
 
 
 def test_timing_boxes_have_clickable_editors_and_accept_typed_values(window, qt):
