@@ -2,7 +2,7 @@
 
 ## Installation
 
-1. Download the **Windows_Setup.exe** file from the [latest GitHub release](https://github.com/Dava2k7/Droid-Tycoon-DroidOps/releases/latest).
+1. Download **Danksy_DroidOps_1.0.54_Windows_Setup.exe** from the GitHub release assets.
 2. Run Setup and allow the Windows administrator prompt. Choose the installation folder and let it finish.
 3. Setup includes Python and the app's libraries. It installs the bundled virtual Xbox controller driver if it is missing. Restart Windows if asked.
 4. Open **Danksy DroidOps** from the desktop or Start menu. Click **Connect** to create the virtual controller.
@@ -78,15 +78,35 @@ Settings are stored per Windows user. Local files are under `%LOCALAPPDATA%\Droi
 Please include the app version, Windows version, what you clicked and the exact error. If camera input fails, say whether **Test Input** still works. Do not post private screen content or unreviewed diagnostic reports.
 
 If the whole PC turns off or restarts, leave Droid Watch off and follow [restart checks](RESTART_DIAGNOSTICS.md). The cause of the reported restart has not been established. No release check guarantees compatibility with every PC.
+## Rebirth Alert
+
+Choose **TIMERS/ALERTS** then **Rebirth Alert**. Use **Test voice** to hear the World Mission chime followed by “Your base is ready to rebirth.” Tick the box and save to enable monitoring. The setting is off by default and remembered across launches.
+
+Keep the green READY! lettering visible near the bottom centre of Fortnite. The spinning arrows are ignored. DroidOps alerts once when it sees the lettering and once more after 60 seconds if still visible. A missed reminder is skipped. Three seconds of clear, visible game area without the lettering allow a fresh alert when it returns. A covered or minimised window alone does not reset it.
+
+Voice alerts, audio previews and the Credit Target warning tone take turns. The Credit Target countdown and visual warning do not wait for the sound. Rebirth has no game controls.
+
+## World Mission Timer
+
+Open **TIMERS/ALERTS** or the timer status beside Droid Watch. Choose **World Mission Timer**, select **Speak once per mission countdown**, set minutes and seconds remaining and choose **Save**. The default is off with one minute selected. **Test voice** plays the spoken alert and the dedicated rising chime. **Back** discards edits. Both timer choices return to Timers/Alerts.
+
+Keep the green globe and digits visible in Fortnite. The reader searches again when the timer moves. A confirmed downward tick at or below the selected time plays the alert, including if you enable it late. An obscured or unreadable clock may delay or prevent an alert. Select a few seconds or more if the game skips 00:00. The footer shows enabled timers. Hover for the last reading or search status.
 
 ## Scheduled Drop Timers
-Choose **DROP TIMERS** to enable the overlay or change its saved settings.
+
+Choose **TIMERS/ALERTS** then **Droid Drop Timer** to enable the overlay or change its saved settings.
 Kyber is scheduled at :15 UTC, Mythic at :55 UTC, and Stellar at :05 and :35 UTC
 each hour. Edit the comma-separated minute marks if the schedule changes.
 The countdowns use your PC's UTC clock and recalculate continuously, including
 after sleep, a clock change or hour rollover. At the scheduled second they show
 00:00, then count down to the next scheduled time. They do not verify that a
 droid actually spawned.
+
+For a countdown that reaches zero after a drop, increase **Timing adjustment**
+in Drop Timers. The default advances all three countdowns by two seconds.
+Use a positive value for earlier zero, a negative value for later zero, or
+zero to use unadjusted UTC. The adjustment is saved between launches and
+does not change your PC clock or the editable minute marks.
 
 The overlay is off by default. When enabled, it stays visible when Fortnite
 loses focus or is minimised. Its default position is centred and 4% below the top

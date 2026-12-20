@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
 )
 
 from .drop_timers import (
+    DEFAULT_ADVANCE_SECONDS,
     DEFAULT_MINUTES,
     countdown_text,
     format_minutes,
@@ -105,12 +106,12 @@ class DropStrip(QFrame):
             label.setMinimumWidth(134)
             row.addWidget(label, 1)
             self.labels[name] = label
-        self.set_times(DEFAULT_MINUTES, datetime.now(timezone.utc))
+        self.set_times(DEFAULT_MINUTES, datetime.now(timezone.utc), DEFAULT_ADVANCE_SECONDS)
 
-    def set_times(self, schedule, now):
+    def set_times(self, schedule, now, advance_seconds=DEFAULT_ADVANCE_SECONDS):
         for name, label in self.labels.items():
             colour = COLORS[name]
-            value = countdown_text(remaining_seconds(schedule[name], now))
+            value = countdown_text(remaining_seconds(schedule[name], now, advance_seconds))
             text = f'<span style="color:{colour}">{name.upper()}</span> <span style="color:#fff5fa">{value}</span>'
             if label.text() != text:
                 label.setText(text)
@@ -197,6 +198,9 @@ class DropTimers:
         self.enabled = str(settings.value(PREFIX + "enabled", False)).lower() in ("true", "1")
         self.horizontal = read_setting(settings, "horizontal", 0, -40, 40)
         self.vertical = read_setting(settings, "vertical", DEFAULT_Y, 0, 40)
+        self.advance_seconds = read_setting(
+            settings, "advanceSeconds", DEFAULT_ADVANCE_SECONDS, -60, 60
+        )
         # Move the previous default higher once, while preserving other
         # customised positions and future choices of the original offset.
         if read_setting(settings, "layoutVersion", 1, 1, 2) == 1 and self.vertical == 7:
@@ -215,9 +219,10 @@ class DropTimers:
                 self.schedule[name] = default
         self.overlay = GameOverlay()
         self.preview = None
+        self.preview_advance = None
         self.last_placement = None
-        self.button.clicked.connect(self.configure)
         self.timer = QTimer(parent)
+        self.timer.setTimerType(Qt.TimerType.PreciseTimer)
         self.timer.setInterval(250)
         self.timer.timeout.connect(self.update)
         self.update_button()
@@ -225,7 +230,7 @@ class DropTimers:
         self.timer.start()
 
     def update_button(self):
-        self.button.setText("DROP TIMERS / ON" if self.enabled else "DROP TIMERS")
+        self.button.setText("TIMERS/ALERTS")
 
     def game_window(self):
         user32 = ctypes.windll.user32
@@ -258,9 +263,13 @@ class DropTimers:
         # Recompute from absolute UTC time every tick, even when hidden. This
         # naturally recovers after sleep, missed ticks and any clock correction.
         now = datetime.now(timezone.utc)
-        self.overlay.strip.set_times(self.schedule, now)
+        self.overlay.strip.set_times(self.schedule, now, self.advance_seconds)
         if self.preview:
-            self.preview.set_times(self.schedule, now)
+            self.preview.set_times(
+                self.schedule,
+                now,
+                self.preview_advance if self.preview_advance is not None else self.advance_seconds,
+            )
         if self.enabled:
             game = self.game_window()
             bounds = (
@@ -288,6 +297,7 @@ class DropTimers:
         self.settings.setValue(PREFIX + "enabled", self.enabled)
         self.settings.setValue(PREFIX + "horizontal", self.horizontal)
         self.settings.setValue(PREFIX + "vertical", self.vertical)
+        self.settings.setValue(PREFIX + "advanceSeconds", self.advance_seconds)
         self.settings.setValue(PREFIX + "layoutVersion", 2)
         for name, minutes in self.schedule.items():
             self.settings.setValue(PREFIX + name, format_minutes(minutes))
@@ -298,16 +308,17 @@ class DropTimers:
     def configure(self):
         dialog = QDialog(self.parent)
         dialog.setObjectName("dropSettings")
-        dialog.setWindowTitle("DroidOps | Drop Timers")
+        dialog.setWindowTitle("DroidOps | Droid Drop Timer")
         dialog.setStyleSheet(STYLE)
         dialog.setMinimumWidth(440)
         layout = QVBoxLayout(dialog)
         layout.setContentsMargins(22, 20, 22, 20)
         layout.setSpacing(12)
-        title = QLabel("Scheduled drop timers")
+        title = QLabel("Droid Drop Timer")
         title.setObjectName("dropTitle")
         layout.addWidget(title)
         self.preview = DropStrip(dialog)
+        self.preview_advance = self.advance_seconds
         layout.addWidget(self.preview)
         enabled = QCheckBox("Keep drop timer overlay visible (even outside Fortnite)")
         enabled.setChecked(self.enabled)
@@ -323,6 +334,23 @@ class DropTimers:
             edit.setMaxLength(240)
             form.addRow(name, edit)
             fields[name] = edit
+        advance = QSpinBox()
+        advance.setRange(-60, 60)
+        advance.setSuffix(" s")
+        advance.setValue(self.advance_seconds)
+        advance.setAccessibleName("Countdown timing adjustment in seconds")
+        form.addRow("Timing adjustment", advance)
+        timing_help = QLabel(
+            "Positive seconds reach zero earlier. Negative seconds make it later. 0 uses unadjusted UTC."
+        )
+        timing_help.setWordWrap(True)
+        form.addRow(timing_help)
+
+        def preview_adjustment(value):
+            self.preview_advance = value
+            self.update()
+
+        advance.valueChanged.connect(preview_adjustment)
         x = QSpinBox()
         x.setRange(-40, 40)
         x.setSuffix("%")
@@ -336,7 +364,7 @@ class DropTimers:
         form.addRow("Horizontal offset", x)
         form.addRow("Below top of game", y)
         layout.addLayout(form)
-        reset = QPushButton("Reset schedule and position")
+        reset = QPushButton("Reset defaults")
         layout.addWidget(reset)
         error = QLabel("")
         error.setObjectName("dropError")
@@ -346,6 +374,7 @@ class DropTimers:
             QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel
         )
         layout.addWidget(buttons)
+        buttons.button(QDialogButtonBox.StandardButton.Cancel).setText("Back")
         buttons.rejected.connect(dialog.reject)
 
         def reset_values():
@@ -353,6 +382,7 @@ class DropTimers:
                 fields[name].setText(format_minutes(minutes))
             x.setValue(0)
             y.setValue(DEFAULT_Y)
+            advance.setValue(DEFAULT_ADVANCE_SECONDS)
 
         def apply():
             try:
@@ -362,6 +392,7 @@ class DropTimers:
                 return
             self.enabled, self.schedule = enabled.isChecked(), schedule
             self.horizontal, self.vertical = x.value(), y.value()
+            self.advance_seconds = advance.value()
             self.save()
             dialog.accept()
 
@@ -372,6 +403,8 @@ class DropTimers:
             dialog.exec()
         finally:
             self.preview = None
+            self.preview_advance = None
+            dialog.deleteLater()
 
     def close(self):
         self.timer.stop()

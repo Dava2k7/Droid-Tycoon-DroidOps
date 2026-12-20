@@ -296,7 +296,12 @@ class CreditDialog(QDialog):
             self.showNormal()
             self.raise_()
             QApplication.alert(self, 60000)
-            QApplication.beep()
+            from .alert_audio import audio
+
+            target = self.target
+            audio().enqueue(
+                "credit", None, lambda: self.target is target and target.deadline is not None
+            )
             self._check_time()
 
     def _check_time(self):

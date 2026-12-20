@@ -1,6 +1,7 @@
 import unittest
 from datetime import datetime, timedelta, timezone
 from droidops.drop_timers import (
+    DEFAULT_ADVANCE_SECONDS,
     DEFAULT_MINUTES,
     countdown_text,
     parse_minutes,
@@ -29,6 +30,23 @@ class DropTimersTests(unittest.TestCase):
             self.assertEqual(remaining_seconds(schedule, self.at(11, minute - 1, 59)), 1)
             self.assertEqual(remaining_seconds(schedule, self.at(11, minute, 0)), 0)
             self.assertEqual(remaining_seconds(schedule, self.at(11, minute, 1)), wait)
+
+    def test_timing_adjustment(self):
+        self.assertEqual(DEFAULT_ADVANCE_SECONDS, 2)
+        for name, minute, wait in (
+            ("Mythic", 55, 3599),
+            ("Kyber", 15, 3599),
+            ("Stellar", 5, 1799),
+            ("Stellar", 35, 1799),
+        ):
+            schedule = DEFAULT_MINUTES[name]
+            self.assertEqual(remaining_seconds(schedule, self.at(11, minute - 1, 57), 2), 1)
+            self.assertEqual(remaining_seconds(schedule, self.at(11, minute - 1, 58), 2), 0)
+            self.assertEqual(remaining_seconds(schedule, self.at(11, minute - 1, 59), 2), wait)
+            self.assertEqual(remaining_seconds(schedule, self.at(11, minute, 2), -2), 0)
+        self.assertEqual(remaining_seconds((0,), self.at(23, 59, 58), 2), 0)
+        self.assertEqual(remaining_seconds((0,), self.at(23, 59, 59), 2), 3599)
+        self.assertEqual(remaining_seconds((59,), self.at(0, 0, 0), -60), 0)
 
     def test_sleep_and_clock_change(self):
         before = self.at(11, 54, 59)

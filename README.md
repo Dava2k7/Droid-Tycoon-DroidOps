@@ -2,7 +2,7 @@
 
 DroidOps is my Windows companion app for Droid Tycoon. It brings Droid Watch rarity alerts, Drop Timers, Credit Target, Auto Scrap and the CB-23 mission loop into one desktop window.
 
-**Current version: 1.0.56 · Work In Progress · MIT open source**
+**Current version: 1.0.57 · Work In Progress · MIT open source**
 
 ![Danksy DroidOps dashboard with the new Credit Target button](docs/assets/droidops-1.0.55-dashboard.png)
 
@@ -10,7 +10,7 @@ DroidOps is my Windows companion app for Droid Tycoon. It brings Droid Watch rar
 
 ## Download and install
 
-Open this repository's **Releases** section and download **Danksy_DroidOps_1.0.56_Windows_Setup.exe** from the release assets. Run it, follow Setup, and restart Windows if prompted. Then open DroidOps from the desktop or Start menu.
+Open this repository's **Releases** section and download **Danksy_DroidOps_1.0.57_Windows_Setup.exe** from the release assets. Run it, follow Setup, and restart Windows if prompted. Then open DroidOps from the desktop or Start menu.
 
 Setup includes its own Python runtime, application libraries, OCR models, voices, alarms and artwork. It installs the bundled ViGEmBus virtual Xbox controller driver if it is missing. You do not need to install Python, run a BAT file or download dependencies separately to use the installed app.
 
@@ -101,6 +101,16 @@ Open a feature for the steps. See the [full user guide](docs/USER_GUIDE.md) for 
 <li>Keep the default UTC schedule or change it and adjust the position. The countdowns keep showing when you Alt+Tab or minimise Fortnite.</li>
 </ol>
 </details>
+
+## What's new in 1.0.57
+
+- **Timers/Alerts:** Open Droid Drop Timer, World Mission Timer or Rebirth Alert from one menu. The footer shows what is switched on.
+- **World Mission Timer:** Pick when to hear a dedicated chime and spoken alert. The mission countdown must be visible and readable in Fortnite; the alert plays once per countdown.
+- **Rebirth Alert:** Listen for “Your base is ready to rebirth” when the visible green READY! prompt is detected, with one reminder after 60 seconds if it is still visible. Off by default.
+- **Droid Drop Timer:** The Kyber, Mythic and Stellar overlay continues outside Fortnite. Adjust the countdown if it reaches zero early or late; the default advances it two seconds.
+- Droid Watch and timer sounds take turns rather than playing over one another.
+
+[1.0.57 release notes](docs/RELEASE_NOTES_1.0.57.md)
 
 ## What's new in 1.0.56
 

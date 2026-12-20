@@ -95,9 +95,17 @@ def test_timing_boxes_have_clickable_editors_and_accept_typed_values(window, qt)
 
 
 def test_shutdown_stops_watcher_watchdog(window):
+    from droidops.alert_audio import audio
+
+    queue = audio()
+    queue.delay.start(10000)
+    assert window.droid_alert.queue_alert("Diamond Mythic")
+    queue.enqueue("mission", "world_mission.wav")
     window.droid_alert.shutdown()
     assert not window.droid_alert.health_watchdog.isActive()
-    assert not window.droid_alert.audio_timer.isActive()
+    assert [item[0] for item in queue.queue] == ["mission"]
+    queue.cancel("mission")
+    queue.delay.stop()
 
 
 def test_turn_duration_editor_can_be_clicked_typed_and_saved(window, qt, monkeypatch):
@@ -260,10 +268,11 @@ def test_duplicate_watcher_start_is_rejected(window):
     "name", ["Possible Mythic", "Possible Legendary", "Mythic", "Legendary", "Unknown Mythic"]
 )
 def test_incomplete_or_generic_alert_cannot_play(window, monkeypatch, name):
+    from droidops.alert_audio import audio
+
     plays = []
-    monkeypatch.setattr(window.droid_alert, "play_next_alert", lambda: plays.append(True))
+    monkeypatch.setattr(audio(), "enqueue", lambda *args, **kwargs: plays.append(args))
     assert not window.droid_alert.queue_alert(name)
-    assert not window.droid_alert.pending_alerts
     assert plays == []
 
 

@@ -58,6 +58,7 @@ import ctypes
 
 from .droid_alert import DroidAlert, client_area
 from .drop_overlay import DropTimers
+from .timer_menu import TimerMenu
 from .playtime_reward import RewardNudge
 from .credit_dialog import CreditDialog
 from .cb23_turn import run_right_stick_turn
@@ -1432,6 +1433,7 @@ class Clicker(QMainWindow):
         self.drop_timers = DropTimers(
             self, self.settings, self.drop_btn, foreground_fortnite, client_area, is_fortnite_window
         )
+        self.timer_menu = TimerMenu(self, self.drop_timers)
         # Optional per-user preference. A remembered notification crop follows
         # the Fortnite client and never needs to be redrawn after installation.
         if (
@@ -1680,10 +1682,8 @@ class Clicker(QMainWindow):
         self.credit_dialog = CreditDialog(self)
         self.credit_dialog.state_changed.connect(self.credit_state)
         self.credit_btn.clicked.connect(self.credit_dialog.open_panel)
-        self.drop_btn = GlossButton("DROP TIMERS", "secondary")
-        self.drop_btn.setToolTip(
-            "Configure scheduled UTC drop timers and the click-through overlay"
-        )
+        self.drop_btn = GlossButton("TIMERS/ALERTS", "secondary")
+        self.drop_btn.setToolTip("World Mission and Rebirth alerts, plus the Droid Drop overlay")
         self.cb23_btn = GlossButton("CB-23 LOOP", "secondary")
         self.cb23_btn.clicked.connect(self.configure_cb23)
         self.stop_btn = GlossButton("■   STOP", "danger")
@@ -1736,6 +1736,12 @@ class Clicker(QMainWindow):
         )
         self.watch_status_info_btn.clicked.connect(self.show_watch_status_info)
         footer.addWidget(self.watch_status_info_btn)
+        self.timer_status = QPushButton("TIMERS OFF")
+        self.timer_status.setObjectName("footerAction")
+        self.timer_status.setFixedHeight(18)
+        self.timer_status.setMinimumWidth(190)
+        self.timer_status.setCursor(Qt.CursorShape.PointingHandCursor)
+        footer.addWidget(self.timer_status)
         # Keep the state available for the full info popup, but show its live
         # status only once: on the primary Droid Watch action button.
         self._watch_footer_state = "OFF"
@@ -2776,6 +2782,7 @@ class Clicker(QMainWindow):
                 self.start_cb23(settings, test_requested, game_window)
 
     def closeEvent(self, event):
+        self.timer_menu.close()
         self.drop_timers.close()
         self.hotkey_timer.stop()
         self.credit_dialog.reject()

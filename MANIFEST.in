@@ -6,3 +6,5 @@ recursive-include packaging *.iss *.nsi *.py *.exe *.txt *.json
 recursive-include docs *.md *.png *.json
 recursive-include third_party *.txt
 recursive-include .github *.yml
+
+include droidops/ready.png droidops/rebirth.wav droidops/world_mission.wav

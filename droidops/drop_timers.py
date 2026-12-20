@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 import re
 
 DEFAULT_MINUTES = {"Mythic": (55,), "Kyber": (15,), "Stellar": (5, 35)}
+DEFAULT_ADVANCE_SECONDS = 2
 
 
 def parse_minutes(value):
@@ -21,14 +22,14 @@ def format_minutes(minutes):
     return ", ".join(f"{minute:02d}" for minute in minutes)
 
 
-def remaining_seconds(minutes, now=None):
-    """Return seconds until the next mark, including the current event second."""
+def remaining_seconds(minutes, now=None, advance_seconds=0):
+    """Return seconds until the next mark. Positive adjustment reaches zero earlier."""
     if now is None:
         now = datetime.now(timezone.utc)
     if now.tzinfo is None or now.utcoffset() is None:
         raise ValueError("Use a timezone-aware clock.")
     utc = now.astimezone(timezone.utc)
-    second = utc.minute * 60 + utc.second
+    second = (utc.minute * 60 + utc.second + advance_seconds) % 3600
     return min((minute * 60 - second) % 3600 for minute in minutes)
 
 

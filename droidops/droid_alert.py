@@ -16,7 +16,7 @@ import tempfile
 import re
 import threading
 import time
-import wave
+from .alert_audio import audio
 
 from mss import MSS
 from .session_alert_history import SessionAlertHistory
@@ -1403,8 +1403,6 @@ class DroidAlert(QObject):
             for pair in ALERT_CHOICES
             if settings.value(PAIR_SETTING_PREFIX + pair, pair in DEFAULT_ALERT_CHOICES, type=bool)
         }
-        self.pending_alerts = deque()
-        self.current_audio_pair = None
         self.alert_sequence = 0
         self.last_alert_time = 0.0
         self.last_alert_pair = ""
@@ -1421,10 +1419,6 @@ class DroidAlert(QObject):
             except Exception as exc:
                 watch_logger().warning("tray_notification_unavailable error=%s", exc)
                 self.tray = None
-        self.audio_timer = QTimer(self)
-        self.audio_timer.setSingleShot(True)
-        self.audio_timer.setTimerType(Qt.TimerType.PreciseTimer)
-        self.audio_timer.timeout.connect(self.play_next_alert)
         self.found.connect(self.on_match)
         self.failed.connect(self.on_failure)
         self.visibility_changed.connect(self.on_visibility_changed)
@@ -1476,55 +1470,26 @@ class DroidAlert(QObject):
             self.enabled_pairs.add(pair)
         else:
             self.enabled_pairs.discard(pair)
-            self.pending_alerts = deque(
-                pending for pending in self.pending_alerts if pending != pair
-            )
+            audio().cancel(("watch", pair))
         self.settings.setValue(PAIR_SETTING_PREFIX + pair, enabled)
 
     def queue_alert(self, pair):
         """Queue only an explicit supported variant/rarity recording."""
         if pair not in ALERT_CHOICES:
             return False
-        self.pending_alerts.append(pair)
-        watch_logger().info("alert_queued pair=%s backlog=%d", pair, len(self.pending_alerts))
-        if not self.audio_timer.isActive():
-            self.play_next_alert()
+        filename = pair.lower().replace(" ", "_") + ".wav"
+        path = Path(self.resource(f"droid_alerts/{filename}"))
+
+        def failed():
+            watch_logger().error("alert_audio_failed pair=%s", pair)
+            self.set_state(f"Alarm could not play {pair}")
+
+        audio().enqueue(("watch", pair), path, error=failed)
+        watch_logger().info("alert_queued pair=%s", pair)
         return True
 
-    def play_next_alert(self):
-        if not self.pending_alerts:
-            self.current_audio_pair = None
-            return
-
-        import winsound
-
-        pair = self.pending_alerts.popleft()
-        self.current_audio_pair = pair
-        filename = pair.lower().replace(" ", "_") + ".wav"
-        path = str(self.resource(f"droid_alerts/{filename}"))
-        try:
-            with wave.open(path, "rb") as clip:
-                duration_ms = math.ceil(1000 * clip.getnframes() / clip.getframerate())
-            winsound.PlaySound(
-                path,
-                winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT,
-            )
-            watch_logger().info("alert_audio_started pair=%s file=%s", pair, filename)
-        except (OSError, EOFError, RuntimeError, wave.Error) as exc:
-            watch_logger().error("alert_audio_failed pair=%s error=%s", pair, exc)
-            self.set_state(f"Alarm could not play: {exc}")
-            try:
-                winsound.MessageBeep(winsound.MB_ICONEXCLAMATION)
-            except (RuntimeError, OSError):
-                pass
-            if self.pending_alerts:
-                self.audio_timer.start(1)
-        else:
-            # Give asynchronous Windows playback time to start and finish the clip.
-            self.audio_timer.start(duration_ms + 150)
-
     def test_alert(self):
-        if not self.audio_timer.isActive() and self.enabled_pairs:
+        if self.enabled_pairs and not audio().current:
             sample = (
                 "Kyber Mythic"
                 if "Kyber Mythic" in self.enabled_pairs
@@ -1798,20 +1763,14 @@ class DroidAlert(QObject):
             events.close()
 
     def stop(self):
-        import winsound
 
         if self.active:
             self.cancel.set()
             if self.process_stop is not None:
                 self.process_stop.set()
             self.set_state("Off")
-        self.audio_timer.stop()
-        self.pending_alerts.clear()
-        self.current_audio_pair = None
-        try:
-            winsound.PlaySound(None, 0)
-        except RuntimeError:
-            pass
+        for pair in ALERT_CHOICES:
+            audio().cancel(("watch", pair), stop=True)
 
     def shutdown(self):
         """Stop playback, scanner processes and timers before the UI is destroyed."""
