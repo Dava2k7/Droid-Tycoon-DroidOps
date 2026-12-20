@@ -32,70 +32,63 @@ GitHub's **Source code** downloads are for the source project. Choose the **Wind
 
 ## Screenshots
 
-Open a feature to see its DroidOps 1.0.57 layout. These images show the actual Qt interface rendered on Linux with no game session running. Windows fonts and window borders may differ.
+DroidOps 1.0.57 with no game session running. Windows fonts and window borders may differ.
 
-<details>
-<summary><strong>Timers/Alerts menu</strong></summary>
+### Timers/Alerts
 
-![DroidOps 1.0.57: Timers/Alerts menu](docs/assets/droidops-1.0.57/timers-alerts.png)
+Choose which timer or alert to configure.
 
-</details>
+![DroidOps 1.0.57: Timers/Alerts](docs/assets/droidops-1.0.57/timers-alerts.png)
 
-<details>
-<summary><strong>Droid Drop Timer</strong></summary>
+### Droid Drop Timer
+
+Set the Kyber, Mythic and Stellar schedules, timing adjustment and overlay position.
 
 ![DroidOps 1.0.57: Droid Drop Timer](docs/assets/droidops-1.0.57/droid-drop-timer.png)
 
-</details>
+![Kyber, Mythic and Stellar countdown overlay](docs/assets/droidops-drop-timers.png)
 
-<details>
-<summary><strong>World Mission Timer</strong></summary>
+### World Mission Timer
+
+Pick how much time should remain when the voice alert plays.
 
 ![DroidOps 1.0.57: World Mission Timer](docs/assets/droidops-1.0.57/world-mission.png)
 
-</details>
+### Rebirth Alert
 
-<details>
-<summary><strong>Rebirth Alert</strong></summary>
+Enable the alert for the green READY! prompt or test its voice.
 
 ![DroidOps 1.0.57: Rebirth Alert](docs/assets/droidops-1.0.57/rebirth-alert.png)
 
-</details>
+### Droid Watch and voice alerts
 
-<details>
-<summary><strong>Droid Watch</strong></summary>
+Choose the variants and rarities to announce, and test the voice and alarm.
 
-![DroidOps 1.0.57: Droid Watch](docs/assets/droidops-1.0.57/droid-watch.png)
+![DroidOps 1.0.57: Droid Watch and voice alerts](docs/assets/droidops-1.0.57/droid-watch.png)
 
-</details>
+### Credit Target
 
-<details>
-<summary><strong>Credit Target</strong></summary>
+Set the credit target and its unit. PC shutdown stays off until explicitly armed.
 
 ![DroidOps 1.0.57: Credit Target](docs/assets/droidops-1.0.57/credit-target.png)
 
-</details>
+### Auto Scrap
 
-<details>
-<summary><strong>Auto Scrap (dashboard controls)</strong></summary>
+The Auto Scrap controls are on the dashboard rather than in a separate window.
 
-![DroidOps 1.0.57: Auto Scrap (dashboard controls)](docs/assets/droidops-1.0.57/dashboard.png)
+![DroidOps 1.0.57: Auto Scrap](docs/assets/droidops-1.0.57/dashboard.png)
 
-</details>
+### CB-23 Loop
 
-<details>
-<summary><strong>CB-23 Loop</strong></summary>
+View the mission timing, controller inputs and camera-turn settings.
 
 ![DroidOps 1.0.57: CB-23 Loop](docs/assets/droidops-1.0.57/cb23-loop.png)
 
-</details>
+### Session History
 
-<details>
-<summary><strong>Session History</strong></summary>
+Review Droid Watch alerts from the current session.
 
 ![DroidOps 1.0.57: Session History](docs/assets/droidops-1.0.57/session-history.png)
-
-</details>
 
 ## Quick guides
 
