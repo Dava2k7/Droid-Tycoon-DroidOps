@@ -110,6 +110,11 @@ class TimerMenu(QObject):
                 "Droid Drop Timer          " + ("ON" if self.drops.enabled else "OFF")
             )
 
+    def update_watch_status(self):
+        if self.home is not None:
+            state = self.window._watch_footer_state
+            self.watch_button.setText(f"Droid Watch                  {state}")
+
     def start(self):
         if self.token is not None:
             return
@@ -252,8 +257,11 @@ class TimerMenu(QObject):
         self.mission_button = QPushButton()
         self.drop_button = QPushButton()
         self.rebirth_button = QPushButton()
+        self.watch_button = QPushButton()
+        self.watch_button.setAccessibleName("Droid Watch settings")
+        self.watch_button.clicked.connect(lambda: self.window.droid_alert.configure(dlg))
         self.rebirth_button.clicked.connect(self.configure_ready)
-        for button in (self.mission_button, self.drop_button, self.rebirth_button):
+        for button in (self.watch_button, self.mission_button, self.drop_button, self.rebirth_button):
             button.setObjectName("choice")
             button.setCursor(Qt.CursorShape.PointingHandCursor)
             layout.addWidget(button)
@@ -268,9 +276,12 @@ class TimerMenu(QObject):
         close.clicked.connect(dlg.accept)
         layout.addWidget(close, 0, Qt.AlignmentFlag.AlignRight)
         self.status()
-        dlg.exec()
-        self.home = None
-        dlg.deleteLater()
+        self.update_watch_status()
+        try:
+            dlg.exec()
+        finally:
+            self.home = None
+            dlg.deleteLater()
 
     def configure_mission(self):
         dlg, layout = panel(self.home, "World Mission Timer")

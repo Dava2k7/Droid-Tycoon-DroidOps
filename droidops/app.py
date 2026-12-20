@@ -67,6 +67,7 @@ from .credit_dialog import CreditDialog
 from .cb23_turn import run_right_stick_turn
 from .xinput_status import TurnObservation
 from .resources import asset_path
+from .srb_reference import open_reference_menu
 
 
 user32 = ctypes.windll.user32
@@ -1665,14 +1666,12 @@ class Clicker(QMainWindow):
         self.control.currentTextChanged.connect(self.update_visual)
 
         # Main actions span the complete window beneath both instrument panels.
-        # The Watch button configures the alarm, not a controller test.
         actions = QHBoxLayout()
         actions.setSpacing(9)
         self.actions_layout = actions
-        self.watch_btn = GlossButton("DROID WATCH", "secondary")
-        self.watch_btn.setToolTip("Configure rare droid monitoring and selected notifications")
-        self.watch_btn.clicked.connect(self.droid_alert.configure)
-        self.droid_alert.state_changed.connect(self.update_alarm_button)
+        self.srb_btn = GlossButton("SRB PATH/FUSION", "secondary")
+        self.srb_btn.setToolTip("Open the six SRB cycle paths and the Fusion Recipe Guide")
+        self.srb_btn.clicked.connect(lambda: open_reference_menu(self))
         self.start_btn = GlossButton("▶   AUTO SCRAP", "primary")
         self.start_btn.setToolTip(
             "Repeat the selected input. Nudge only while Playtime Reward is counting down."
@@ -1684,7 +1683,7 @@ class Clicker(QMainWindow):
         self.credit_dialog.state_changed.connect(self.credit_state)
         self.credit_btn.clicked.connect(self.credit_dialog.open_panel)
         self.drop_btn = GlossButton("TIMERS/ALERTS", "secondary")
-        self.drop_btn.setToolTip("World Mission and Rebirth alerts, plus the Droid Drop overlay")
+        self.drop_btn.setToolTip("Droid Watch, World Mission, Rebirth, and Droid Drop Timer")
         self.cb23_btn = GlossButton("F9  ·  CB-23 LOOP", "secondary")
         self.cb23_btn.setToolTip("Open CB-23 settings. F9 starts the loop with saved settings.")
         self.cb23_btn.clicked.connect(self.configure_cb23)
@@ -1693,7 +1692,7 @@ class Clicker(QMainWindow):
         self.stop_btn.setEnabled(False)
         self.stop_btn.clicked.connect(self.stop)
         for button in (
-            self.watch_btn,
+            self.srb_btn,
             self.start_btn,
             self.credit_btn,
             self.drop_btn,
@@ -1709,23 +1708,30 @@ class Clicker(QMainWindow):
         self.footer_bar = footerBar
         footer = QHBoxLayout(footerBar)
         footer.setContentsMargins(17, 5, 17, 5)
-        # The label itself is an actionable button; both this and the red
-        # circled-i control open the same guide. No duplicate live status here.
+        # The footer shows the live Watch status and opens its settings.
+        # Keep the separate circled-i guide immediately to its right.
         self.watch_status_info_text_btn = QPushButton("DROID WATCH INFO")
         self.watch_status_info_text_btn.setObjectName("footerInfoText")
-        self.watch_status_info_text_btn.setAccessibleName("Open Droid Watch status guide")
-        self.watch_status_info_text_btn.setToolTip("Open the complete Droid Watch status guide")
+        self.watch_status_info_text_btn.setAccessibleName("Droid Watch Info: open settings")
+        self.watch_status_info_text_btn.setToolTip("Open Droid Watch settings")
         self.watch_status_info_text_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.watch_status_info_text_btn.clicked.connect(self.show_watch_status_info)
+        self.watch_status_info_text_btn.clicked.connect(lambda: self.droid_alert.configure())
         self.watch_status_info_btn = RoundInfoButton()
         self.watch_status_info_btn.setObjectName("watchStatusInfo")
         self.watch_status_info_btn.setAccessibleName("Droid Watch status information")
         self.watch_status_info_btn.setToolTip("Open the complete Droid Watch status guide")
         self.watch_status_info_btn.clicked.connect(self.show_watch_status_info)
-        footer.addWidget(self.watch_status_info_btn, 0, Qt.AlignmentFlag.AlignVCenter)
+        watch_actions = QHBoxLayout()
+        watch_actions.setContentsMargins(0, 0, 0, 0)
+        watch_actions.setSpacing(5)
+        watch_caption = QVBoxLayout()
+        watch_caption.setContentsMargins(0, 2, 0, 0)
+        watch_caption.addWidget(self.watch_status_info_text_btn, 0, Qt.AlignmentFlag.AlignVCenter)
+        watch_actions.addLayout(watch_caption)
+        watch_actions.addWidget(self.watch_status_info_btn, 0, Qt.AlignmentFlag.AlignVCenter)
+        footer.addLayout(watch_actions)
         info_actions = QHBoxLayout()
         info_actions.setContentsMargins(0, 2, 0, 0)
-        info_actions.addWidget(self.watch_status_info_text_btn, 0, Qt.AlignmentFlag.AlignVCenter)
         footer.addLayout(info_actions)
         self.timer_status = QPushButton("TIMERS OFF")
         self.timer_status.setObjectName("footerAction")
@@ -1734,8 +1740,6 @@ class Clicker(QMainWindow):
         self.timer_status.setMinimumWidth(190)
         self.timer_status.setCursor(Qt.CursorShape.PointingHandCursor)
         info_actions.addWidget(self.timer_status, 0, Qt.AlignmentFlag.AlignVCenter)
-        # Keep the state available for the full info popup, but show its live
-        # status only once: on the primary Droid Watch action button.
         self._watch_footer_state = "OFF"
         footer.addStretch()
         # Retain the original one-shot controller test without making it the
@@ -1767,6 +1771,7 @@ class Clicker(QMainWindow):
             button.setAttribute(Qt.WidgetAttribute.WA_LayoutUsesWidgetRect)
         outer.addWidget(footerBar)
         self.update_visual()
+        self.droid_alert.state_changed.connect(self.update_alarm_button)
         self.update_alarm_button(self.droid_alert.state)
         self.apply_reference_layout()
 
@@ -1890,7 +1895,7 @@ class Clicker(QMainWindow):
         self.actions_layout.setSpacing(round(9 + 12 * t))
         self.footer_bar.setFixedHeight(round(39 + 43 * t))
         for button in (
-            self.watch_btn,
+            self.srb_btn,
             self.start_btn,
             self.credit_btn,
             self.drop_btn,
@@ -1911,7 +1916,7 @@ class Clicker(QMainWindow):
             spin.setStyleSheet(f"QSpinBox {{ min-height: {control_min}px; }}")
         button_min = round(25 + 55 * t)
         for button in (
-            self.watch_btn,
+            self.srb_btn,
             self.start_btn,
             self.credit_btn,
             self.drop_btn,
@@ -2592,15 +2597,18 @@ class Clicker(QMainWindow):
         else:
             text = "DROID WATCH"
             footer_state = "OFF"
-        self.watch_btn.setText(text)
-        self.watch_btn.setToolTip(status or "Configure rare droid monitoring")
-        # Track the state for the information popup, but never create a second
-        # live footer readout. The primary Droid Watch button is authoritative.
-        if footer_state != self._watch_footer_state:
-            self._watch_footer_state = footer_state
-            tooltip = f"Open Droid Watch status guide (current: {footer_state})"
-            self.watch_status_info_btn.setToolTip(tooltip)
-            self.watch_status_info_text_btn.setToolTip(tooltip)
+        current = text.removeprefix("DROID WATCH / ") if text != "DROID WATCH" else "OFF"
+        self._watch_footer_state = footer_state
+        button = self.watch_status_info_text_btn
+        caption = f"DROID WATCH INFO / {current}"
+        button.setText(button.fontMetrics().elidedText(caption, Qt.TextElideMode.ElideRight, 340))
+        button.setAccessibleName(f"Droid Watch Info: {current}. Open settings")
+        button.setToolTip(f"Open Droid Watch settings\n{current}\n{status}".rstrip())
+        self.watch_status_info_btn.setToolTip(
+            f"Open Droid Watch status guide (current: {footer_state})"
+        )
+        if hasattr(self, "timer_menu"):
+            self.timer_menu.update_watch_status()
 
     def show_watch_status_info(self):
         """Display every scanner status without changing monitoring or focus."""
