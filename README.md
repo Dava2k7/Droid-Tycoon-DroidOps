@@ -2,17 +2,17 @@
 
 DroidOps is my Windows companion app for Droid Tycoon. It brings Droid Watch rarity alerts, Drop Timers, Credit Target, Auto Scrap and the CB-23 mission loop into one desktop window.
 
-**Current version: 1.0.58 · Work In Progress · MIT open source**
+**Current version: 1.0.60 · Work In Progress · MIT open source**
 
-![Danksy DroidOps 1.0.58 dashboard with the rectangular pulse trace and the aligned controls](docs/assets/droidops-1.0.58-dashboard.png)
+![Danksy DroidOps 1.0.60 dashboard with the SRB Path/Fusion button and live Droid Watch status](docs/assets/droidops-1.0.60-dashboard.png)
 
 [See the individual feature windows](#screenshots)
 
-[Watch the 45-second Credit Target walkthrough](https://dava2k7.github.io/Droid-Tycoon-DroidOps/#video)
+[Watch the SRB Path/Fusion walkthrough](https://dava2k7.github.io/Droid-Tycoon-DroidOps/#video)
 
 ## Download and install
 
-Open this repository's **Releases** section and download **Danksy_DroidOps_1.0.58_Windows_Setup.exe** from the release assets. Run it, follow Setup, and restart Windows if prompted. Then open DroidOps from the desktop or Start menu.
+Open this repository's **Releases** section and download **Danksy_DroidOps_1.0.60_Windows_Setup.exe** from the release assets. Run it, follow Setup, and restart Windows if prompted. Then open DroidOps from the desktop or Start menu.
 
 Setup includes its own Python runtime, application libraries, OCR models, voices, alarms and artwork. It installs the bundled ViGEmBus virtual Xbox controller driver if it is missing. You do not need to install Python, run a BAT file or download dependencies separately to use the installed app.
 
@@ -163,6 +163,13 @@ Open a feature for the steps. See the [full user guide](docs/USER_GUIDE.md) for 
 <li>Keep the default UTC schedule or change it and adjust the position. The countdowns keep showing when you Alt+Tab or minimise Fortnite.</li>
 </ol>
 </details>
+
+## What’s new in 1.0.60
+
+- Open **SRB Path/Fusion** for six cycle paths and the **Fusion Recipe Guide**. Images open at 100%; the window fits the image where your monitor allows. Double-click for 200% or 100%, use **+**, **−** or **Fit**, and hold the left mouse button to drag the image.
+- **Droid Watch Info** now shows live status in the footer, with the circled info guide on its right. Open Droid Watch settings from **Timers/Alerts** or the footer.
+
+![DroidOps 1.0.60 SRB Path/Fusion menu with six cycle options and the Fusion Recipe Guide](docs/assets/droidops-1.0.60-srb-menu.png)
 
 ## What’s new in 1.0.58
 

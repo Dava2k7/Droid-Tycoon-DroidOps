@@ -2113,8 +2113,8 @@ class DroidAlert(QObject):
             if capture.is_alive():
                 capture.join(timeout=0.5)
 
-    def configure(self):
-        parent = self.parent()
+    def configure(self, parent=None):
+        parent = parent if parent is not None else self.parent()
         dialog = QDialog(parent)
         dialog.setObjectName("rareDroidAlarm")
         dialog.setStyleSheet(

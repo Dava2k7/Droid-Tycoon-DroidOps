@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.60
+
+- Drag zoomed SRB cycle and fusion images with the left mouse button.
+
+## 1.0.59
+
+- Moved Droid Watch settings to Timers/Alerts and put live Watch status in the footer, with the status guide on the circled i.
+- Added the SRB Path/Fusion menu with six cycle paths and the Fusion Recipe Guide.
+- Reference images open at native size with double-click zoom, manual zoom, and Fit.
+
 ## 1.0.58
 
 - Refined the main window with smoother buttons with a tactile press and a single shine on hover, simpler panel trim, and aligned title, window controls and footer actions.

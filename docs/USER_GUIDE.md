@@ -33,9 +33,17 @@ Save your work before choosing **Arm PC shutdown**. If the balance is already hi
 
 **Cancel shutdown** leaves Auto Scrap running. **Stop** or **F8** cancels shutdown and stops controller automation. Closing DroidOps cancels the target. Nothing is armed on the next launch. After the warning, a fresh qualifying reading requests a normal Windows shutdown. Applications with unsaved work can block shutdown. Screen recognition can be wrong, especially after game interface changes.
 
+## SRB Path/Fusion
+
+Choose a cycle from **Cycle 1–6**, or open **Fusion Recipe Guide**. The image opens
+at 100%, in a window sized to the image when it fits on your monitor. Use the
+scrollbars on smaller screens, or hold the left mouse button and drag the image. Double-click a part of the image to zoom in there
+and double-click again to return to 100%. Use **−**, **+**, **100%**, or **Fit**
+for finer control.
+
 ## Droid Watch
 
-1. Open **Droid Watch** and choose **Set Notification Window**.
+1. Open **Timers/Alerts → Droid Watch**, or click **Droid Watch Info** in the footer, then choose **Set Notification Window**.
 2. Switch to Fortnite within the four-second countdown.
 3. Select a tight rectangle around the complete Sandcrawler notification, including the variant and the rarity beside the droid name.
 4. Tick each exact variant/rarity combination you want announced.
