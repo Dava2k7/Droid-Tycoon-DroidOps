@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.58
+
+- Refined the main window with smoother buttons with a tactile press and a single shine on hover, simpler panel trim, and aligned title, window controls and footer actions.
+- Moved F8, F9 and F10 shortcut hints onto their corresponding controls. The shortcuts themselves are unchanged.
+- The pulse trace now scrolls rectangular blocks as controller inputs are sent. The Trace switch can hide the animation without affecting inputs and remembers the choice.
+- Updated the hidden creator credit.
+
 ## 1.0.57
 
 - **Timers/Alerts:** Open Droid Drop Timer, World Mission Timer or Rebirth Alert from one menu. The footer shows what is switched on.

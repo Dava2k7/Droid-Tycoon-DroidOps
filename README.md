@@ -2,9 +2,9 @@
 
 DroidOps is my Windows companion app for Droid Tycoon. It brings Droid Watch rarity alerts, Drop Timers, Credit Target, Auto Scrap and the CB-23 mission loop into one desktop window.
 
-**Current version: 1.0.57 · Work In Progress · MIT open source**
+**Current version: 1.0.58 · Work In Progress · MIT open source**
 
-![Danksy DroidOps 1.0.57 dashboard with Auto Scrap, Credit Target and Timers/Alerts](docs/assets/droidops-1.0.57/dashboard.png)
+![Danksy DroidOps 1.0.58 dashboard with the rectangular pulse trace and the aligned controls](docs/assets/droidops-1.0.58-dashboard.png)
 
 [See the individual feature windows](#screenshots)
 
@@ -12,7 +12,7 @@ DroidOps is my Windows companion app for Droid Tycoon. It brings Droid Watch rar
 
 ## Download and install
 
-Open this repository's **Releases** section and download **Danksy_DroidOps_1.0.57_Windows_Setup.exe** from the release assets. Run it, follow Setup, and restart Windows if prompted. Then open DroidOps from the desktop or Start menu.
+Open this repository's **Releases** section and download **Danksy_DroidOps_1.0.58_Windows_Setup.exe** from the release assets. Run it, follow Setup, and restart Windows if prompted. Then open DroidOps from the desktop or Start menu.
 
 Setup includes its own Python runtime, application libraries, OCR models, voices, alarms and artwork. It installs the bundled ViGEmBus virtual Xbox controller driver if it is missing. You do not need to install Python, run a BAT file or download dependencies separately to use the installed app.
 
@@ -163,6 +163,15 @@ Open a feature for the steps. See the [full user guide](docs/USER_GUIDE.md) for 
 <li>Keep the default UTC schedule or change it and adjust the position. The countdowns keep showing when you Alt+Tab or minimise Fortnite.</li>
 </ol>
 </details>
+
+## What’s new in 1.0.58
+
+- Cleaner red-and-black dashboard with the original droids, an aligned footer and controller status beside the centred window controls.
+- The seven main buttons dip on press and show a single shine on hover. No idle button animation.
+- F8 Stop, F9 CB-23 Loop and F10 Test Left Turn are labelled where you use them.
+- Rectangular pulse blocks scroll right to left. The Trace switch hides the animation, remembers your choice and leaves controller inputs alone.
+
+[Read the release notes](docs/RELEASE_NOTES_1.0.58.md).
 
 ## What's new in 1.0.57
 
