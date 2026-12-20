@@ -116,6 +116,12 @@
     @media(max-width:780px){.container{width:min(100% - 36px,600px)}.nav-in{min-height:73px}.nav-links{display:none;position:absolute;top:100%;left:0;right:0;background:#151018;border-bottom:1px solid #663342;padding:20px max(18px,calc((100vw - 600px)/2));gap:17px;align-items:stretch;flex-direction:column;box-shadow:0 18px 35px #0009}.nav-links[data-open="true"]{display:flex}.nav-links a:not(.btn){padding:10px 0;font-size:13px}.menu-button{display:flex}.hero-grid{display:flex;flex-direction:column;align-items:stretch;min-height:0;padding:68px 0 35px;gap:0}.hero-copy{order:1}.hero-art{order:2;min-height:405px;margin-top:8px;overflow:visible}.hero-droid{height:440px;max-height:none}.hero-orbit{width:370px;max-width:92%}.hud{padding:11px 12px}.hud-one{right:0;top:19%}.hud-two{left:0;bottom:13%}.trust-row .container{gap:14px 24px;justify-content:center}.trust-row span{font-size:9px}.section{padding:74px 0}.section-header{display:block}.section-header p{margin-top:19px}.feature-grid,.details-row{grid-template-columns:1fr 1fr}.flow-grid{grid-template-columns:1fr}.flow-card{border-left:1px solid #48303e}.flow-card:not(:last-child):after{content:"⌄";top:auto;bottom:-22px;right:49%}.showcase-tools{flex-direction:column;align-items:flex-start}.showcase-tools p{text-align:left}.release-section{padding:35px 0 80px}.release-panel{grid-template-columns:1fr;padding:34px 28px}.release-actions{align-items:stretch;min-width:0}.footer-top{align-items:flex-start;flex-direction:column}.footer-bottom{display:block}.footer-bottom p+p{margin-top:10px}}
     @media(max-width:500px){.container{width:calc(100% - 32px)}.logo-copy b{font-size:24px}.logo-icon{width:40px;height:40px;flex-basis:40px}h1{font-size:clamp(60px,15.2vw,88px)}h1 .small-line{font-size:.61em}.hero-grid{padding-top:52px}.hero-sub{font-size:13px}.hero-cta{flex-direction:column}.hero-cta .btn{width:100%}.hero-meta{gap:13px;font-size:10px}.hero-art{min-height:350px}.hero-droid{height:375px}.hero-orbit{width:310px}.hud{padding:9px 10px}.hud small{font-size:8px}.hud strong{font-size:20px}.hud-two strong{font-size:18px}.hud-one{right:-6px}.hud-two{left:-3px;bottom:10%}.title{font-size:49px}.feature-grid,.details-row{grid-template-columns:1fr}.feature summary{min-height:0;padding:18px}.feature-steps{margin:0 18px 18px}.feature-num{top:24px;right:18px}.section{padding:65px 0}.showcase{padding:5px}.showcase-bar{padding:10px}.showcase-label{font-size:8px;letter-spacing:.1em}.preview-tabs{display:grid;grid-template-columns:1fr 1fr;width:100%}.preview-tab{justify-content:center;padding:12px 5px;font-size:9px}.detail{padding:21px}.release-panel{padding:28px 22px}.release-panel h2{font-size:54px}.footer-links{gap:14px}}
     @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation:none!important;transition-duration:.01ms!important}.enhanced .reveal{opacity:1;transform:none}}
+    .feature-screenshot-list{display:grid;gap:30px}
+    .feature-screenshot{margin:0;padding:clamp(14px,3vw,26px);background:#151018;border:1px solid #603141;border-radius:12px;min-width:0}
+    .feature-screenshot h3{margin:0 0 8px;font-size:clamp(21px,4vw,29px);line-height:1.2}
+    .feature-screenshot p,.screenshot-note{margin:0 0 15px;color:var(--muted)}
+    .feature-screenshot picture,.feature-screenshot img{display:block;max-width:100%;height:auto;margin-inline:auto;border-radius:6px}
+    .feature-screenshot img+img{margin-top:16px}
   </style>
 </head>
 <body>
@@ -266,17 +272,41 @@
     </section>
     <section class="section product-section" id="screenshots" aria-labelledby="screenshots-title">
       <div class="container">
-        <div class="section-header reveal"><div><span class="eyebrow">A look inside</span><h2 class="title" id="screenshots-title">The actual <strong>DroidOps app.</strong></h2></div><p>See the dashboard, Droid Watch, Credit Target and the Drop Timers overlay.</p></div>
-        <div class="showcase reveal">
-          <div class="showcase-bar"><span class="showcase-label" id="showcase-label">DROIDOPS.EXE / MAIN DASHBOARD</span><span class="showcase-bullets" aria-hidden="true"><i></i><i></i><i></i></span></div>
-          <div class="showcase-frame"><img id="preview-image" src="assets/droidops-1.0.55-dashboard.png" alt="Screenshot of DroidOps main Windows desktop application with the new Credit Target button alongside Auto Scrap and CB-23 Loop" width="1080" height="780" loading="lazy"></div>
+        <div class="section-header"><div><span class="eyebrow">DroidOps 1.0.57</span><h2 class="title" id="screenshots-title">The actual <strong>DroidOps app.</strong></h2></div><p>Every feature is shown below with its screenshot. No tabs to switch.</p></div>
+        <p class="screenshot-note">These captures show the released interface with no game running. Windows fonts and borders may differ.</p>
+        <div class="feature-screenshot-list">
+          <figure class="feature-screenshot"><figcaption><h3>Main dashboard</h3><p>The main window puts Droid Watch, Auto Scrap, Credit Target, Timers/Alerts and CB-23 Loop within reach.</p></figcaption>
+            <img src="assets/droidops-1.0.57/dashboard.png" alt="DroidOps 1.0.57 screenshot: Main dashboard" width="1080" height="780" loading="lazy" decoding="async">
+          </figure>
+          <figure class="feature-screenshot"><figcaption><h3>Timers/Alerts</h3><p>Choose which timer or alert to configure.</p></figcaption>
+            <img src="assets/droidops-1.0.57/timers-alerts.png" alt="DroidOps 1.0.57 screenshot: Timers/Alerts" width="445" height="328" loading="lazy" decoding="async">
+          </figure>
+          <figure class="feature-screenshot"><figcaption><h3>Droid Drop Timer</h3><p>Set the Kyber, Mythic and Stellar schedules, timing adjustment and overlay position.</p></figcaption>
+            <img src="assets/droidops-1.0.57/droid-drop-timer.png" alt="DroidOps 1.0.57 screenshot: Droid Drop Timer" width="533" height="603" loading="lazy" decoding="async">
+            <img src="assets/droidops-drop-timers.png" alt="Kyber, Mythic and Stellar countdown overlay" width="732" height="57" loading="lazy" decoding="async">
+          </figure>
+          <figure class="feature-screenshot"><figcaption><h3>World Mission Timer</h3><p>Pick how much time should remain when the voice alert plays.</p></figcaption>
+            <img src="assets/droidops-1.0.57/world-mission.png" alt="DroidOps 1.0.57 screenshot: World Mission Timer" width="445" height="342" loading="lazy" decoding="async">
+          </figure>
+          <figure class="feature-screenshot"><figcaption><h3>Rebirth Alert</h3><p>Enable the alert for the green READY! prompt or test its voice.</p></figcaption>
+            <img src="assets/droidops-1.0.57/rebirth-alert.png" alt="DroidOps 1.0.57 screenshot: Rebirth Alert" width="445" height="305" loading="lazy" decoding="async">
+          </figure>
+          <figure class="feature-screenshot"><figcaption><h3>Droid Watch and voice alerts</h3><p>Choose the variants and rarities to announce, and test the voice and alarm.</p></figcaption>
+            <img src="assets/droidops-1.0.57/droid-watch.png" alt="DroidOps 1.0.57 screenshot: Droid Watch and voice alerts" width="680" height="680" loading="lazy" decoding="async">
+          </figure>
+          <figure class="feature-screenshot"><figcaption><h3>Credit Target</h3><p>Set the credit target and its unit. PC shutdown stays off until explicitly armed.</p></figcaption>
+            <img src="assets/droidops-1.0.57/credit-target.png" alt="DroidOps 1.0.57 screenshot: Credit Target" width="516" height="526" loading="lazy" decoding="async">
+          </figure>
+          <figure class="feature-screenshot"><figcaption><h3>Auto Scrap</h3><p>The Auto Scrap controls are on the dashboard rather than in a separate window.</p></figcaption>
+            <img src="assets/droidops-1.0.57/dashboard.png" alt="DroidOps 1.0.57 screenshot: Auto Scrap" width="1080" height="780" loading="lazy" decoding="async">
+          </figure>
+          <figure class="feature-screenshot"><figcaption><h3>CB-23 Loop</h3><p>View the mission timing, controller inputs and camera-turn settings.</p></figcaption>
+            <img src="assets/droidops-1.0.57/cb23-loop.png" alt="DroidOps 1.0.57 screenshot: CB-23 Loop" width="740" height="685" loading="lazy" decoding="async">
+          </figure>
+          <figure class="feature-screenshot"><figcaption><h3>Session History</h3><p>Review Droid Watch alerts from the current session.</p></figcaption>
+            <img src="assets/droidops-1.0.57/session-history.png" alt="DroidOps 1.0.57 screenshot: Session History" width="660" height="445" loading="lazy" decoding="async">
+          </figure>
         </div>
-        <div class="showcase-tools"><div class="preview-tabs" role="tablist" aria-label="Software screenshots">
-          <button class="preview-tab" id="tab-main" role="tab" aria-selected="true" aria-controls="preview-image" data-preview="main">01 / Main dashboard</button>
-          <button class="preview-tab" id="tab-watch" role="tab" aria-selected="false" aria-controls="preview-image" data-preview="watch">02 / Droid Watch</button>
-          <button class="preview-tab" id="tab-credit" role="tab" aria-selected="false" aria-controls="preview-image" data-preview="credit">03 / Credit Target</button>
-          <button class="preview-tab" id="tab-drops" role="tab" aria-selected="false" aria-controls="preview-image" data-preview="drops">04 / Drop Timers</button>
-        </div><p id="preview-caption" aria-live="polite">The dashboard now has a Credit Target button.</p></div>
         <div class="details-row">
           <div class="detail reveal"><span class="detail-num">45</span><h3 class="detail-title">Variant × rarity selections</h3><p>Choose across nine droid variants and five rarities — including Galactic, Kyber, Scourge, Legendary and Mythic combinations.</p></div>
           <div class="detail reveal"><span class="detail-num">1.0.57</span><h3 class="detail-title">Windows release</h3><p>Installer, artwork, voice files and dependencies packaged together. See the release notes before installing.</p></div>
@@ -335,9 +365,6 @@
       var toggle=document.getElementById('mobile-menu');var nav=document.getElementById('site-nav');
       toggle.addEventListener('click',function(){var open=toggle.getAttribute('aria-expanded')!=='true';toggle.setAttribute('aria-expanded',String(open));toggle.setAttribute('aria-label',open?'Close navigation':'Open navigation');nav.dataset.open=String(open)});
       nav.querySelectorAll('a').forEach(function(link){link.addEventListener('click',function(){toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-label','Open navigation');nav.dataset.open='false'})});
-      var previews={main:{src:'assets/droidops-1.0.55-dashboard.png',alt:'Screenshot of DroidOps main Windows desktop application with the new Credit Target button alongside Auto Scrap and CB-23 Loop',label:'DROIDOPS.EXE / MAIN DASHBOARD',caption:'The dashboard now has a Credit Target button.'},watch:{src:'assets/droid-watch.png',alt:'Screenshot of Droid Watch settings with variant and rarity selection checkboxes',label:'DROIDOPS.EXE / DROID WATCH',caption:'Choose which droid variants and rarities trigger notifications.'},credit:{src:'assets/droidops-1.0.55-credit-target.png',alt:'Credit Target panel showing an example balance of 1.20 Qt, a target of 1.19 Qt and shutdown off',label:'DROIDOPS.EXE / CREDIT TARGET',caption:'Set a target and check the example balance. PC shutdown is off until you arm it.',width:516,height:528},drops:{src:'assets/droidops-drop-timers.png',alt:'Kyber, Mythic and Stellar countdown overlay',label:'DROIDOPS.EXE / DROP TIMERS',caption:'The click-through strip stays visible when Fortnite is out of focus.',width:732,height:57}};
-      var image=document.getElementById('preview-image'),caption=document.getElementById('preview-caption'),label=document.getElementById('showcase-label');
-      document.querySelectorAll('[data-preview]').forEach(function(tab){tab.addEventListener('click',function(){var v=previews[tab.dataset.preview];image.src=v.src;image.alt=v.alt;image.width=v.width||1080;image.height=v.height||780;label.textContent=v.label;caption.textContent=v.caption;document.querySelectorAll('[data-preview]').forEach(function(el){el.setAttribute('aria-selected',String(el===tab))})})});
       if('IntersectionObserver' in window && !window.matchMedia('(prefers-reduced-motion: reduce)').matches){document.documentElement.classList.add('enhanced');var observer=new IntersectionObserver(function(entries){entries.forEach(function(entry){if(entry.isIntersecting){entry.target.classList.add('is-visible');observer.unobserve(entry.target)}})},{threshold:.07,rootMargin:'0px 0px 80px 0px'});document.querySelectorAll('.reveal').forEach(function(el){observer.observe(el)});}
     })();
   </script>
