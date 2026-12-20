@@ -2,7 +2,15 @@
 
 from PySide6.QtCore import QEvent, QPoint, QSize, Qt, Signal
 from PySide6.QtGui import QPixmap
-from PySide6.QtWidgets import QDialog, QGridLayout, QHBoxLayout, QLabel, QPushButton, QScrollArea, QVBoxLayout
+from PySide6.QtWidgets import (
+    QDialog,
+    QGridLayout,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QScrollArea,
+    QVBoxLayout,
+)
 
 from .resources import asset_path
 
@@ -45,7 +53,9 @@ class ImageViewport(QScrollArea):
         self.fit = False
         self.picture = ReferenceImage()
         self.picture.setAccessibleName(f"{title} reference image")
-        self.picture.setToolTip("Drag to move the image. Double-click to zoom in or return to 100%.")
+        self.picture.setToolTip(
+            "Drag to move the image. Double-click to zoom in or return to 100%."
+        )
         self._drag = None
         self.picture.installEventFilter(self)
         self.setWidget(self.picture)
@@ -66,7 +76,9 @@ class ImageViewport(QScrollArea):
             self._drag = None
             cursor = Qt.CursorShape.ArrowCursor
         else:
-            cursor = Qt.CursorShape.ClosedHandCursor if self._drag else Qt.CursorShape.OpenHandCursor
+            cursor = (
+                Qt.CursorShape.ClosedHandCursor if self._drag else Qt.CursorShape.OpenHandCursor
+            )
         self.picture.setCursor(cursor)
 
     def _end_drag(self):
@@ -114,17 +126,26 @@ class ImageViewport(QScrollArea):
         return super().eventFilter(watched, event)
 
     def refresh(self):
-        policy = Qt.ScrollBarPolicy.ScrollBarAlwaysOff if self.fit else Qt.ScrollBarPolicy.ScrollBarAsNeeded
+        policy = (
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+            if self.fit
+            else Qt.ScrollBarPolicy.ScrollBarAsNeeded
+        )
         self.setHorizontalScrollBarPolicy(policy)
         self.setVerticalScrollBarPolicy(policy)
         size = (
             self.viewport().size().boundedTo(self.image.size())
-            if self.fit else self.image.size() * (self.zoom / 100)
+            if self.fit
+            else self.image.size() * (self.zoom / 100)
         )
         if size.isEmpty():
             return
-        pixmap = self.image if size == self.image.size() else self.image.scaled(
-            size, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation
+        pixmap = (
+            self.image
+            if size == self.image.size()
+            else self.image.scaled(
+                size, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation
+            )
         )
         self.picture.setPixmap(pixmap)
         self.picture.setFixedSize(pixmap.size())

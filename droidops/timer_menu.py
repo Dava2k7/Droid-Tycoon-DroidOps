@@ -261,7 +261,12 @@ class TimerMenu(QObject):
         self.watch_button.setAccessibleName("Droid Watch settings")
         self.watch_button.clicked.connect(lambda: self.window.droid_alert.configure(dlg))
         self.rebirth_button.clicked.connect(self.configure_ready)
-        for button in (self.watch_button, self.mission_button, self.drop_button, self.rebirth_button):
+        for button in (
+            self.watch_button,
+            self.mission_button,
+            self.drop_button,
+            self.rebirth_button,
+        ):
             button.setObjectName("choice")
             button.setCursor(Qt.CursorShape.PointingHandCursor)
             layout.addWidget(button)
