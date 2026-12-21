@@ -1,7 +1,10 @@
 """Offline SRB cycle paths and fusion recipes."""
 
 from PySide6.QtCore import QEvent, QPoint, QSize, Qt, Signal
-from PySide6.QtGui import QPixmap
+from PySide6.QtGui import QPixmap, QPainter, QShortcut, QKeySequence
+from PySide6.QtWidgets import QSlider
+from PySide6.QtCore import QSignalBlocker
+from math import log
 from PySide6.QtWidgets import (
     QDialog,
     QGridLayout,
@@ -17,7 +20,7 @@ from .resources import asset_path
 REFERENCES = tuple((f"Cycle {n}", f"cycle-{n}.png") for n in range(1, 7)) + (
     ("Fusion Recipe Guide", "fusion-recipe.png"),
 )
-LEVELS = (25, 50, 75, 100, 125, 150, 200, 250, 300)
+MIN_ZOOM, MAX_ZOOM = 1, 800
 STYLE = """
 QDialog#srbReference { background: #121016; }
 QDialog#srbReference QLabel { color: #f5e8ed; }
@@ -35,6 +38,26 @@ QDialog#srbReference QScrollArea { background: #17131b; border: 1px solid #65405
 class ReferenceImage(QLabel):
     double_clicked = Signal(QPoint)
 
+    def __init__(self, image):
+        super().__init__()
+        # Downsample once for smaller windows. Never allocate an enlarged bitmap.
+        self.levels = [image]
+        while min(self.levels[-1].width(), self.levels[-1].height()) > 250:
+            prev = self.levels[-1]
+            self.levels.append(
+                prev.scaledToWidth(prev.width() // 2, Qt.TransformationMode.SmoothTransformation)
+            )
+
+    def paintEvent(self, event):
+        source = self.levels[0]
+        for level in self.levels[1:]:
+            if level.width() < self.width():
+                break
+            source = level
+        with QPainter(self) as painter:
+            painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+            painter.drawPixmap(self.rect(), source)
+
     def mouseDoubleClickEvent(self, event):
         if event.button() == Qt.MouseButton.LeftButton:
             self.double_clicked.emit(event.position().toPoint())
@@ -50,14 +73,14 @@ class ImageViewport(QScrollArea):
         super().__init__()
         self.image = image
         self.zoom = 100
-        self.fit = False
-        self.picture = ReferenceImage()
+        self.fit = True
+        self.picture = ReferenceImage(image)
         self.picture.setAccessibleName(f"{title} reference image")
-        self.picture.setToolTip(
-            "Drag to move the image. Double-click to zoom in or return to 100%."
-        )
+        self.picture.setToolTip("Wheel to zoom here. Drag to pan. Double-click for detail or Fit.")
         self._drag = None
         self.picture.installEventFilter(self)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.setWidget(self.picture)
         self.setMinimumSize(240, 160)
         self.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -126,31 +149,16 @@ class ImageViewport(QScrollArea):
         return super().eventFilter(watched, event)
 
     def refresh(self):
-        policy = (
-            Qt.ScrollBarPolicy.ScrollBarAlwaysOff
-            if self.fit
-            else Qt.ScrollBarPolicy.ScrollBarAsNeeded
-        )
-        self.setHorizontalScrollBarPolicy(policy)
-        self.setVerticalScrollBarPolicy(policy)
         size = (
-            self.viewport().size().boundedTo(self.image.size())
+            self.image.size().scaled(self.viewport().size(), Qt.AspectRatioMode.KeepAspectRatio)
             if self.fit
             else self.image.size() * (self.zoom / 100)
         )
         if size.isEmpty():
             return
-        pixmap = (
-            self.image
-            if size == self.image.size()
-            else self.image.scaled(
-                size, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation
-            )
-        )
-        self.picture.setPixmap(pixmap)
-        self.picture.setFixedSize(pixmap.size())
+        self.picture.setFixedSize(size)
         if self.fit:
-            self.zoom = round(100 * pixmap.width() / self.image.width())
+            self.zoom = round(100 * size.width() / self.image.width())
         self._update_cursor()
         self.zoom_changed.emit(self.zoom)
 
@@ -161,7 +169,7 @@ class ImageViewport(QScrollArea):
         x = min(1, max(0, position.x() / max(1, self.picture.width())))
         y = min(1, max(0, position.y() / max(1, self.picture.height())))
         self.fit = False
-        self.zoom = percent
+        self.zoom = max(MIN_ZOOM, min(MAX_ZOOM, round(percent)))
         self.refresh()
         self.horizontalScrollBar().setValue(round(x * self.picture.width()) - target.x())
         self.verticalScrollBar().setValue(round(y * self.picture.height()) - target.y())
@@ -170,15 +178,23 @@ class ImageViewport(QScrollArea):
         self.fit = True
         self.refresh()
 
-    def step(self, direction):
-        if direction > 0:
-            zoom = next((z for z in LEVELS if z > self.zoom), LEVELS[-1])
-        else:
-            zoom = next((z for z in reversed(LEVELS) if z < self.zoom), LEVELS[0])
-        self.set_zoom(zoom)
+    def step(self, direction, position=None):
+        target = round(self.zoom * 1.12 ** max(-12, min(12, direction)))
+        if target == self.zoom:
+            target += 1 if direction > 0 else -1
+        self.set_zoom(target, position)
+
+    def wheelEvent(self, event):
+        steps = event.angleDelta().y() / 120 or event.pixelDelta().y() / 60
+        if steps:
+            self.step(steps, self.picture.mapFrom(self.viewport(), event.position().toPoint()))
+        event.accept()
 
     def double_click(self, position):
-        self.set_zoom(200 if self.zoom < 200 else 100, position)
+        if self.fit:
+            self.set_zoom(max(100, self.zoom * 2), position)
+        else:
+            self.fit_window()
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -191,8 +207,38 @@ def viewer_size(image, available, chrome):
     return (image + chrome).boundedTo(available - QSize(24, 48))
 
 
+def _raise_existing(parent, key):
+    dlg = getattr(parent, "_references", {}).get(key)
+    if dlg is None:
+        return False
+    if dlg.isMinimized():
+        dlg.showNormal()
+    dlg.raise_()
+    dlg.activateWindow()
+    return True
+
+
+def _show(parent, key, dlg):
+    if not hasattr(parent, "_references"):
+        parent._references = {}
+    windows = parent._references
+    windows[key] = dlg
+    dlg.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+    dlg.finished.connect(lambda _: windows.pop(key, None))
+    dlg.show()
+
+
+def close_references(parent):
+    for dlg in list(getattr(parent, "_references", {}).values()):
+        dlg.close()
+
+
 def open_reference(parent, title, filename):
-    dlg = QDialog(parent)
+    if _raise_existing(parent, filename):
+        return
+    # Independent windows allow the dashboard to come to the front.
+    dlg = QDialog(None, Qt.WindowType.Window)
+    dlg.setWindowIcon(parent.windowIcon())
     dlg.setObjectName("srbReference")
     dlg.setWindowTitle(f"DroidOps | {title}")
     dlg.setStyleSheet(STYLE)
@@ -203,32 +249,60 @@ def open_reference(parent, title, filename):
     image = QPixmap(str(asset_path("references") / filename))
     buttons = QHBoxLayout()
     if image.isNull():
-        message = QLabel("This reference image couldn’t be opened.")
+        message = QLabel("This reference image could not be opened.")
         message.setWordWrap(True)
         root.addWidget(message)
     else:
         area = ImageViewport(image, title)
         root.addWidget(area, 1)
-        minus, plus = QPushButton("−"), QPushButton("+")
-        minus.setAccessibleName("Zoom out")
-        plus.setAccessibleName("Zoom in")
-        minus.clicked.connect(lambda: area.step(-1))
-        plus.clicked.connect(lambda: area.step(1))
+        bar = QHBoxLayout()
+        bar.setSpacing(5)
+        minus, plus = QPushButton("-"), QPushButton("+")
+        slider = QSlider(Qt.Orientation.Horizontal)
+        slider.setRange(0, 600)
+        slider.setAccessibleName("Guide zoom")
+        slider.setMinimumWidth(64)
+        slider.valueChanged.connect(lambda v: area.set_zoom(MAX_ZOOM ** (v / 600)))
+        ratio = QLabel()
+        ratio.setMinimumWidth(42)
+        ratio.setAlignment(Qt.AlignmentFlag.AlignCenter)
         actual = QPushButton("100%")
-        actual.setAccessibleName("Actual size")
-        actual.clicked.connect(lambda: area.set_zoom(100))
         fit = QPushButton("Fit")
-        fit.setAccessibleName("Fit image to window")
-        fit.clicked.connect(area.fit_window)
-        ratio = QLabel("100%")
-        ratio.setMinimumWidth(72)
-        area.zoom_changed.connect(
-            lambda percent: ratio.setText(f"{percent}%" + (" (fit)" if area.fit else ""))
-        )
-        for control in (minus, plus, actual, fit, ratio):
-            buttons.addWidget(control)
+        fit.setCheckable(True)
+        fit.setStyleSheet("QPushButton:checked {background:#78314c; border-color:#ff8aa4;}")
+        for button, tip, action, keys in (
+            (minus, "Zoom out", lambda: area.step(-1), ["-", "Ctrl+-"]),
+            (plus, "Zoom in", lambda: area.step(1), ["+", "=", "Ctrl++", "Ctrl+="]),
+            (actual, "Actual size", lambda: area.set_zoom(100), ["Ctrl+1"]),
+            (fit, "Fit automatically as you resize", area.fit_window, ["Ctrl+0"]),
+        ):
+            button.setAccessibleName(tip)
+            button.setToolTip(tip + " (" + keys[0] + ")")
+            button.setAutoDefault(False)
+            button.setStyleSheet(button.styleSheet() + "QPushButton {padding:5px 8px;}")
+            button.clicked.connect(action)
+            for key in keys:
+                shortcut = QShortcut(QKeySequence(key), dlg)
+                shortcut.activated.connect(action)
+
+        def update_zoom(percent):
+            with QSignalBlocker(slider):
+                slider.setValue(round(600 * log(max(1, percent), MAX_ZOOM)))
+            ratio.setText(f"{percent}%")
+            fit.setChecked(area.fit)
+            minus.setEnabled(percent > MIN_ZOOM)
+            plus.setEnabled(percent < MAX_ZOOM)
+
+        area.zoom_changed.connect(update_zoom)
+        update_zoom(area.zoom)
+        for control in (minus, slider, plus, ratio, actual, fit):
+            bar.addWidget(control, int(control is slider))
+        root.addLayout(bar)
     buttons.addStretch()
-    back = QPushButton("Back")
+    more = QPushButton("More guides")
+    more.clicked.connect(lambda: open_reference_menu(parent))
+    buttons.addWidget(more)
+    back = QPushButton("Close")
     back.clicked.connect(dlg.accept)
     root.addLayout(buttons)
     if not image.isNull():
@@ -236,16 +310,27 @@ def open_reference(parent, title, filename):
         edge = area.frameWidth() * 2
         chrome = QSize(
             margins.left() + margins.right() + edge,
-            margins.top() + margins.bottom() + buttons.sizeHint().height() + root.spacing() + edge,
+            margins.top()
+            + margins.bottom()
+            + buttons.sizeHint().height()
+            + bar.sizeHint().height()
+            + 2 * root.spacing()
+            + edge,
         )
         screen = parent.screen().availableGeometry()
         dlg.resize(viewer_size(image.size(), screen.size(), chrome))
-        dlg.move(screen.center() - dlg.rect().center())
-    dlg.exec()
-    dlg.deleteLater()
+        offset = 26 * (sum(k != "menu" for k in getattr(parent, "_references", {})) % 7)
+        pos = screen.center() - dlg.rect().center() + QPoint(offset, offset)
+        dlg.move(
+            min(pos.x(), screen.right() - dlg.width() - 10),
+            min(pos.y(), screen.bottom() - dlg.height() - 40),
+        )
+    _show(parent, filename, dlg)
 
 
 def open_reference_menu(parent):
+    if _raise_existing(parent, "menu"):
+        return
     dlg = QDialog(parent)
     dlg.setObjectName("srbReference")
     dlg.setWindowTitle("DroidOps | SRB Path/Fusion")
@@ -257,13 +342,15 @@ def open_reference_menu(parent):
     heading = QLabel("SRB Path/Fusion")
     heading.setObjectName("referenceTitle")
     root.addWidget(heading)
-    root.addWidget(QLabel("Choose a cycle path or open the fusion recipes."))
+    root.addWidget(QLabel("Select any number of guides. Each opens in its own window."))
     grid = QGridLayout()
     grid.setSpacing(8)
     for index, (title, filename) in enumerate(REFERENCES):
         button = QPushButton(title)
         button.setCursor(Qt.CursorShape.PointingHandCursor)
-        button.clicked.connect(lambda checked=False, t=title, f=filename: open_reference(dlg, t, f))
+        button.clicked.connect(
+            lambda checked=False, t=title, f=filename: open_reference(parent, t, f)
+        )
         if index < 6:
             grid.addWidget(button, index // 2, index % 2)
         else:
@@ -272,5 +359,4 @@ def open_reference_menu(parent):
     close = QPushButton("Close")
     close.clicked.connect(dlg.accept)
     root.addWidget(close, 0, Qt.AlignmentFlag.AlignRight)
-    dlg.exec()
-    dlg.deleteLater()
+    _show(parent, "menu", dlg)

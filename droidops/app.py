@@ -67,7 +67,7 @@ from .credit_dialog import CreditDialog
 from .cb23_turn import run_right_stick_turn
 from .xinput_status import TurnObservation
 from .resources import asset_path
-from .srb_reference import open_reference_menu
+from .srb_reference import close_references, open_reference_menu
 
 
 user32 = ctypes.windll.user32
@@ -2790,6 +2790,7 @@ class Clicker(QMainWindow):
                 self.start_cb23(settings, test_requested, game_window)
 
     def closeEvent(self, event):
+        close_references(self)
         self.timer_menu.close()
         self.drop_timers.close()
         self.hotkey_timer.stop()

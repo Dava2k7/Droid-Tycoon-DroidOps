@@ -2,7 +2,7 @@
 
 DroidOps is my Windows companion app for Droid Tycoon. It brings Droid Watch rarity alerts, Drop Timers, Credit Target, Auto Scrap and the CB-23 mission loop into one desktop window.
 
-**Current version: 1.0.60 · Work In Progress · MIT open source**
+**Current version: 1.0.62 · Work In Progress · MIT open source**
 
 ![Danksy DroidOps 1.0.60 dashboard with the SRB Path/Fusion button and live Droid Watch status](docs/assets/droidops-1.0.60-dashboard.png)
 
@@ -12,7 +12,7 @@ DroidOps is my Windows companion app for Droid Tycoon. It brings Droid Watch rar
 
 ## Download and install
 
-Open this repository's **Releases** section and download **Danksy_DroidOps_1.0.60_Windows_Setup.exe** from the release assets. Run it, follow Setup, and restart Windows if prompted. Then open DroidOps from the desktop or Start menu.
+Open this repository's **Releases** section and download **Danksy_DroidOps_1.0.62_Windows_Setup.exe** from the release assets. Run it, follow Setup, and restart Windows if prompted. Then open DroidOps from the desktop or Start menu.
 
 Setup includes its own Python runtime, application libraries, OCR models, voices, alarms and artwork. It installs the bundled ViGEmBus virtual Xbox controller driver if it is missing. You do not need to install Python, run a BAT file or download dependencies separately to use the installed app.
 
@@ -163,6 +163,10 @@ Open a feature for the steps. See the [full user guide](docs/USER_GUIDE.md) for 
 <li>Keep the default UTC schedule or change it and adjust the position. The countdowns keep showing when you Alt+Tab or minimise Fortnite.</li>
 </ol>
 </details>
+
+## What's new in 1.0.62
+
+- Open multiple SRB Path/Fusion guides without blocking the dashboard. Fit follows the window size; use the mouse wheel or slider for zoom up to 800%, and drag to pan.
 
 ## What’s new in 1.0.60
 
