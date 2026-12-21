@@ -313,5 +313,7 @@ class CreditDialog(QDialog):
             self.cancel("Credit readings stopped. Shutdown cancelled.")
             return
         seconds = max(0, math.ceil(self.target.deadline - now))
-        self.state.setText(f"Forced shutdown in {seconds} seconds. Use Cancel shutdown or press F8.")
+        self.state.setText(
+            f"Forced shutdown in {seconds} seconds. Use Cancel shutdown or press F8."
+        )
         self.state_changed.emit(True, f"SHUTDOWN  {seconds}s")
