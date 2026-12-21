@@ -1,0 +1,42 @@
+name: Stage verified DroidOps 1.0.63
+on:
+  push:
+    branches: [stage-droidops-1063]
+    paths: [.github/workflows/stage-droidops-1063.yml]
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: stage-droidops-1063
+jobs:
+  draft:
+    if: github.repository == 'Dava2k7/Droid-Tycoon-DroidOps'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Verify and attach the Windows installer to a draft
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: Dava2k7/Droid-Tycoon-DroidOps
+        run: |
+          set -euo pipefail
+          target=a03c594b071f57bd4f6b601f0d1746d883515a12
+          run=50923978448
+          artifact=17491198241
+          setup=Danksy_DroidOps_1.0.63_Windows_Setup.exe
+          test "$(gh api "repos/$GH_REPO/actions/runs/$run" --jq .conclusion)" = success
+          test "$(gh api "repos/$GH_REPO/actions/runs/$run" --jq .head_sha)" = 20ff14b681322b49c1859f1359acb456b4fffdd0
+          test "$(gh api "repos/$GH_REPO/git/commits/$target" --jq .tree.sha)" = df4f6f98d4949ea04ea2c6a21d2cd9c18738d746
+          gh api "repos/$GH_REPO/actions/artifacts/$artifact/zip" > package.zip
+          printf '%s  package.zip\n' 9307ee86658d348efb4a590e7ece926c1e72a1fc011f99106efbb02f3f95e24c | sha256sum -c -
+          unzip -j package.zip "$setup" SHA256SUMS.txt -d verified
+          cd verified
+          test "$(awk '{print $2}' SHA256SUMS.txt)" = "$setup"
+          sha256sum -c SHA256SUMS.txt
+          if gh release view v1.0.63 >/dev/null 2>&1; then
+            echo 'A v1.0.63 release already exists; leaving it unchanged.'
+            exit 1
+          fi
+          gh release create v1.0.63 "$setup" SHA256SUMS.txt --target "$target" --title 'Danksy DroidOps 1.0.63' --notes '' --draft
+          gh release view v1.0.63 --json isDraft,tagName,assets,targetCommitish
