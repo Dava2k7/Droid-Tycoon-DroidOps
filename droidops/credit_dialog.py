@@ -36,11 +36,11 @@ from .resources import asset_path
 def request_shutdown():
     if os.environ.get("DROIDOPS_HEALTH_CHECK"):
         raise RuntimeError("Shutdown disabled during diagnostics.")
-    # Keep the entire warning inside DroidOps. Positive Windows timeouts
-    # imply forced closing of applications, so never schedule one.
+    # The cancellable countdown runs in DroidOps. Only request Windows
+    # shutdown once it expires, then force-close apps that could block it.
     exe = Path(os.environ["SystemRoot"]) / "System32" / "shutdown.exe"
     subprocess.run(
-        [str(exe), "/s", "/t", "0"],
+        [str(exe), "/s", "/f", "/t", "0"],
         check=True,
         timeout=5,
         creationflags=subprocess.CREATE_NO_WINDOW,
@@ -129,7 +129,8 @@ class CreditDialog(QDialog):
         self.state.setMinimumHeight(44)
         label(
             "Save your work first. After three readings at or above the target, "
-            "a 60-second countdown begins. F8 stops automation and cancels shutdown."
+            "you have 60 seconds to cancel before Windows forces apps to close. "
+            "F8 also stops automation and cancels shutdown."
         )
         layout.addSpacing(4)
         row = QHBoxLayout()
@@ -312,5 +313,7 @@ class CreditDialog(QDialog):
             self.cancel("Credit readings stopped. Shutdown cancelled.")
             return
         seconds = max(0, math.ceil(self.target.deadline - now))
-        self.state.setText(f"PC shutdown in {seconds} seconds. Press F8 to cancel.")
+        self.state.setText(
+            f"Forced shutdown in {seconds} seconds. Use Cancel shutdown or press F8."
+        )
         self.state_changed.emit(True, f"SHUTDOWN  {seconds}s")

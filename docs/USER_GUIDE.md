@@ -31,7 +31,7 @@ For 1.7 million, enter **1.7** and choose **M – Million**. You can also paste 
 
 Save your work before choosing **Arm PC shutdown**. If the balance is already high enough the countdown can start immediately after verification. Select **Watch in background** to hide the panel. Closing it with X or Escape disarms the target. Three consecutive qualifying readings start a 60-second warning. If the balance drops below target or becomes unreadable, the warning resets and scanning continues. A stalled scanner cancels a pending shutdown.
 
-**Cancel shutdown** leaves Auto Scrap running. **Stop** or **F8** cancels shutdown and stops controller automation. Closing DroidOps cancels the target. Nothing is armed on the next launch. After the warning, a fresh qualifying reading requests a normal Windows shutdown. Applications with unsaved work can block shutdown. Screen recognition can be wrong, especially after game interface changes.
+**Cancel shutdown** leaves Auto Scrap running. **Stop** or **F8** cancels shutdown and stops controller automation. Closing DroidOps cancels the target. Nothing is armed on the next launch. After the warning, a fresh qualifying reading requests a forced Windows shutdown. Open apps can close without saving, so save your work before arming shutdown. Screen recognition can be wrong, especially after game interface changes.
 
 ## SRB Path/Fusion
 

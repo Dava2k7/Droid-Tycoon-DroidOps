@@ -100,7 +100,7 @@ class CreditTests(unittest.TestCase):
             self.assertFalse(watch.observe(reading, t))
             self.assertIsNone(watch.deadline)
 
-    def test_windows_request_is_not_forced(self):
+    def test_windows_request_forces_apps_closed_without_windows_countdown(self):
         from droidops import credit_dialog
 
         with (
@@ -112,7 +112,18 @@ class CreditTests(unittest.TestCase):
             run.assert_called_once()
             command = run.call_args.args[0]
             self.assertTrue(command[0].endswith("shutdown.exe"))
-            self.assertEqual(command[1:], ["/s", "/t", "0"])
+            self.assertEqual(command[1:], ["/s", "/f", "/t", "0"])
+
+    def test_diagnostics_block_windows_shutdown(self):
+        from droidops import credit_dialog
+
+        with (
+            patch.dict(os.environ, {"DROIDOPS_HEALTH_CHECK": "1"}),
+            patch.object(credit_dialog.subprocess, "run") as run,
+            self.assertRaisesRegex(RuntimeError, "Shutdown disabled during diagnostics"),
+        ):
+            credit_dialog.request_shutdown()
+        run.assert_not_called()
 
     def test_preview_cancel_hidden_warning_and_shutdown(self):
         from PySide6.QtWidgets import QApplication, QWidget
@@ -152,6 +163,9 @@ class CreditTests(unittest.TestCase):
             for _ in range(3):
                 tick(("1.19", "Qt"))
             self.assertTrue(ui.isVisible())
+            self.assertTrue(ui.action.isVisible())
+            self.assertTrue(ui.action.isEnabled())
+            self.assertEqual(ui.action.text(), "Cancel shutdown")
             self.assertIsNotNone(ui.target.deadline)
             tick(None)
             self.assertIsNone(ui.target.deadline)
