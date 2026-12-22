@@ -10,6 +10,10 @@ DroidOps is my Windows companion app for Droid Tycoon. It brings Droid Watch rar
 
 [Watch the SRB Path/Fusion walkthrough](https://dava2k7.github.io/Droid-Tycoon-DroidOps/#video)
 
+[![Buy me a pint via PayPal](docs/buy-me-a-pint.svg)](https://paypal.me/Movbuster)
+
+If DroidOps has been useful to you, you’re welcome to buy me a pint. Completely optional — DroidOps stays free. Cheers!
+
 ## Download and install
 
 Open this repository's **Releases** section and download **Danksy_DroidOps_1.0.66_Windows_Setup.exe** from the release assets. Run it, follow Setup, and restart Windows if prompted. Then open DroidOps from the desktop or Start menu.
