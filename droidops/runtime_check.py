@@ -59,6 +59,9 @@ def run_self_check(report_path=None, *, desktop=True):
             "droid_alerts/kyber_mythic.wav",
             "droid_alerts/scourge_legendary.wav",
             "watch_area_unseen.wav",
+            "drop_reminder_kyber.wav",
+            "drop_reminder_mythic.wav",
+            "drop_reminder_stellar.wav",
         ]
         absent = [name for name in mandatory if not (root / name).is_file()]
         if absent:
