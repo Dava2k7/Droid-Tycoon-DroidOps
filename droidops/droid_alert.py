@@ -22,6 +22,7 @@ from mss import MSS
 from mss.exception import ScreenShotError
 from .session_alert_history import SessionAlertHistory
 from .resources import asset_path
+from .checkbox_style import alert_checkbox_style
 from . import __version__
 from .scan_limits import configure_native_threads, scanner_over_budget, validate_capture_region
 from .screen_capture import NO_NEW_FRAME, ScreenCapture
@@ -2314,10 +2315,7 @@ class DroidAlert(QObject):
             "QDialog#rareDroidAlarm QGroupBox { color: #f5f0f1; }"
             "QWidget#droidRarityMatrix { background: #211d25; }"
             "QDialog#rareDroidAlarm QScrollArea { border: 1px solid #4a3c49; }"
-            "QDialog#rareDroidAlarm QCheckBox::indicator { width: 16px; height: 16px; "
-            "border: 1px solid #786777; border-radius: 3px; background: #302832; }"
-            "QDialog#rareDroidAlarm QCheckBox::indicator:checked { "
-            "background: #b52d50; border: 2px solid #f18ca5; }"
+            + alert_checkbox_style()
         )
         dialog.setWindowTitle("Rare Droid Alarm")
         dialog.setMinimumWidth(680)
@@ -2444,12 +2442,16 @@ class DroidAlert(QObject):
             refresh()
 
         for column, rarity in enumerate(RARITY_NAMES, 1):
-            choices.addWidget(QLabel(rarity), 0, column)
+            heading = QLabel(rarity)
+            heading.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            choices.addWidget(heading, 0, column)
+            choices.setColumnStretch(column, 1)
         for row, variant in enumerate(VARIANT_NAMES, 1):
             choices.addWidget(QLabel(variant), row, 0)
             for column, rarity in enumerate(RARITY_NAMES, 1):
                 pair = f"{variant} {rarity}"
                 check = QCheckBox()
+                check.setObjectName("rarityChoice")
                 check.setAccessibleName(pair)
                 check.setToolTip(pair)
                 check.setChecked(pair in self.enabled_pairs)

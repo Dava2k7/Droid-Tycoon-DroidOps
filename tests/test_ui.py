@@ -370,6 +370,31 @@ def test_filter_matrix_keeps_saved_preferences_and_all_rows_accessible(window, q
             )
             choices = [c for c in dialog.findChildren(QCheckBox) if c.accessibleName()]
             assert len(choices) == 45
+            from PySide6.QtWidgets import QLabel, QStyle, QStyleOptionButton
+            from droidops.droid_catalog import RARITY_NAMES, VARIANT_NAMES
+
+            matrix = dialog.findChild(QScrollArea).widget()
+            for rarity in RARITY_NAMES:
+                heading = next(
+                    label for label in matrix.findChildren(QLabel) if label.text() == rarity
+                )
+                assert heading.alignment() & Qt.AlignmentFlag.AlignHCenter
+                for variant in VARIANT_NAMES:
+                    checkbox = next(
+                        c for c in choices if c.accessibleName() == f"{variant} {rarity}"
+                    )
+                    option = QStyleOptionButton()
+                    checkbox.initStyleOption(option)
+                    indicator = checkbox.style().subElementRect(
+                        QStyle.SubElement.SE_CheckBoxIndicator, option, checkbox
+                    )
+                    assert (
+                        abs(
+                            heading.geometry().center().x()
+                            - checkbox.mapTo(matrix, indicator.center()).x()
+                        )
+                        <= 1
+                    )
             scroll_parent = dialog.findChild(QScrollArea)
             filters = scroll_parent.parentWidget()
             assert scroll_parent.geometry().bottom() < filters.height()
