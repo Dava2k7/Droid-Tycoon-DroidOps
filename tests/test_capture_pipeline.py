@@ -6,6 +6,17 @@ import threading
 import pytest
 
 from droidops import droid_alert as scanner
+from droidops.screen_capture import ScreenCapture
+
+
+@pytest.fixture(autouse=True)
+def isolate_desktop_capture(monkeypatch):
+    # These loop tests use fake frames, not the host's graphics hardware.
+    # Keep DXGI off here even on Windows; test_screen_capture covers DXcam
+    # separately with explicit fake camera and fallback implementations.
+    monkeypatch.setattr(
+        scanner, "ScreenCapture", lambda mss, log: ScreenCapture(mss, log, platform="test")
+    )
 
 
 @pytest.mark.parametrize(
