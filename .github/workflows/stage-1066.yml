@@ -1,0 +1,44 @@
+name: Stage DroidOps 1.0.66
+on:
+  push:
+    branches: [stage-droidops-1066]
+    paths: [.github/workflows/stage-1066.yml]
+permissions:
+  contents: write
+jobs:
+  stage:
+    if: github.repository == 'Dava2k7/Droid-Tycoon-DroidOps'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Apply checked maintenance changes
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=63de6874e6dbcb4470baf8f39191bf6edc0974e0
+          test "$(git rev-parse origin/main)" = "$base"
+          archive="$RUNNER_TEMP/droidops-1066-release-overlay.zip"
+          cp droidops-1066-release-overlay.zip "$archive"
+          printf '%s  %s\n' 6b98cf0cee9e7f21cf627238df0b8ae1411cc0b839d01881bc1f8b91ce3dfe35 "$archive" | sha256sum -c -
+          git switch --detach "$base"
+          git switch -c release/1.0.66
+          python - "$archive" <<'PY'
+          import pathlib, sys, zipfile
+          allowed = {'droidops/runtime_check.py', 'droidops/assets/drop_reminder_kyber.wav', 'CHANGELOG.md', 'droidops/timer_menu.py', 'droidops/__init__.py', 'docs/assets/audio/stellar-drop-reminder.wav', 'droidops/assets/drop_reminder_mythic.wav', 'docs/RELEASE_NOTES_1.0.66.md', 'docs/USER_GUIDE.md', 'docs/assets/audio/mythic-drop-reminder.wav', 'droidops/assets/drop_reminder_stellar.wav', 'tests/test_timer_switches.py', 'README.md', 'docs/assets/droidops-1.0.66/droid-drop-timer.png', 'droidops/drop_timers.py', 'docs/assets/audio/kyber-drop-reminder.wav', 'docs/assets/droidops-1.0.66/timers-alerts.png', 'docs/index.html', 'droidops/drop_overlay.py', 'tests/test_drop_reminders.py'}
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              assert len(z.namelist()) == len(allowed) and set(z.namelist()) == allowed
+              for name in sorted(allowed):
+                  path = pathlib.Path(name)
+                  path.parent.mkdir(parents=True, exist_ok=True)
+                  path.write_bytes(z.read(name))
+          PY
+          test "$(python -c 'from droidops import __version__; print(__version__)')" = 1.0.66
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add droidops tests docs README.md CHANGELOG.md
+          git diff --cached --check
+          git commit -m "Release DroidOps 1.0.66"
+          git push origin HEAD:refs/heads/release/1.0.66
