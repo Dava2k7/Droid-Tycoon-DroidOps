@@ -80,7 +80,7 @@ def test_voice_assets_and_queued_validity(monkeypatch):
 
 
 def test_reminder_menu_saves_independent_options(tmp_path, monkeypatch):
-    from PySide6.QtCore import QSettings, Qt
+    from PySide6.QtCore import QCoreApplication, QEvent, QSettings, Qt
     from PySide6.QtTest import QTest
     from PySide6.QtWidgets import QApplication, QCheckBox, QDialog, QDialogButtonBox, QWidget
 
@@ -122,12 +122,21 @@ def test_reminder_menu_saves_independent_options(tmp_path, monkeypatch):
         return dialog.result()
 
     monkeypatch.setattr(QDialog, "exec", simulate)
-    drops.configure()
-    assert drops.reminders == {"Kyber", "Stellar"}
-    for name in overlay.DISPLAY_ORDER:
-        assert drops.settings.value(overlay.PREFIX + "reminder/" + name, type=bool) == (
-            name in {"Kyber", "Stellar"}
-        )
+    try:
+        drops.configure()
+        assert drops.reminders == {"Kyber", "Stellar"}
+        for name in overlay.DISPLAY_ORDER:
+            assert drops.settings.value(overlay.PREFIX + "reminder/" + name, type=bool) == (
+                name in {"Kyber", "Stellar"}
+            )
+    finally:
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        app.processEvents()
+        drops.parent.close()
+        drops.parent.deleteLater()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        app.processEvents()
+
 
 
 def test_actual_drop_update_is_focus_independent(monkeypatch):

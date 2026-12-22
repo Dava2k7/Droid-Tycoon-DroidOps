@@ -4,7 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
-from PySide6.QtCore import QPoint, QSettings, Qt
+from PySide6.QtCore import QCoreApplication, QEvent, QPoint, QSettings, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QDialog, QPushButton, QStyleFactory, QWidget
 
@@ -16,12 +16,13 @@ def test_timer_menu_switches(tmp_path, monkeypatch, style):
     app = QApplication.instance() or QApplication([])
     if style not in QStyleFactory.keys():
         pytest.skip("Qt style unavailable")
+    original_style = app.style().objectName()
     app.setStyle(style)
 
     window = QWidget()
     window.settings = QSettings(str(tmp_path / "test.ini"), QSettings.Format.IniFormat)
-    window.drop_btn = QPushButton()
-    window.timer_status = QPushButton()
+    window.drop_btn = QPushButton(window)
+    window.timer_status = QPushButton(window)
     window._watch_footer_state = "OFF"
     watch = window.droid_alert = SimpleNamespace(
         active=False, enabled_pairs={"Kyber Mythic"}, saved_target=lambda: (0, 0, 100, 100)
@@ -106,8 +107,20 @@ def test_timer_menu_switches(tmp_path, monkeypatch, style):
         assert not switches[0].isChecked()
         assert rows[0].detail.text() == "Error"
         assert watch.stop.call_count == 1
+        dialog.hide()
         return QDialog.DialogCode.Rejected
 
     monkeypatch.setattr(QDialog, "exec", exercise)
-    menu.open()
-    assert menu.home is None
+    try:
+        menu.open()
+        assert menu.home is None
+    finally:
+        # Drain this mocked modal's deferred deletion while its owner and
+        # patched signal handlers are still alive, before other UI tests.
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        app.processEvents()
+        window.close()
+        window.deleteLater()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        app.processEvents()
+        app.setStyle(original_style)
