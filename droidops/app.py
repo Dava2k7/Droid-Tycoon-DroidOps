@@ -2581,8 +2581,8 @@ class Clicker(QMainWindow):
             text = "DROID WATCH / ON (DELAYED)"
             footer_state = "ON (DELAYED)"
         elif self.droid_alert.active and not self.droid_alert.watch_visible:
-            text = "DROID WATCH / ON (PAUSED)"
-            footer_state = "ON (PAUSED)"
+            text = "DROID WATCH / ON (NOT VISIBLE)"
+            footer_state = "ON (NOT VISIBLE)"
         elif (
             self.droid_alert.active
             and self.droid_alert.last_alert_pair
@@ -2686,7 +2686,7 @@ class Clicker(QMainWindow):
             ("DROID WATCH / ON", "Monitoring normally"),
             ("DROID WATCH / ON (DELAYED)", "Still enabled, but recognition is running behind"),
             ("DROID WATCH / ON (STALLED)", "Enabled, but the scanner has stopped responding"),
-            ("DROID WATCH / ON (PAUSED)", "Enabled, but the notification area is not visible"),
+            ("DROID WATCH / ON (NOT VISIBLE)", "Enabled, but the notification area is not visible"),
             ("DROID WATCH / ERROR", "Scanner or alarm failure"),
             ("DROID WATCH / OFF", "Monitoring is switched off"),
         )
@@ -2823,8 +2823,24 @@ def main():
     app = QApplication(sys.argv)
     app.setApplicationName("Droid Tycoon DroidOps")
     app.setOrganizationName("Dane Vanzino")
+    from .single_instance import acquire_gui_lock
+
+    try:
+        lock = acquire_gui_lock()
+    except OSError as exc:
+        QMessageBox.warning(None, "DroidOps", f"Cannot initialise the single-instance check: {exc}")
+        sys.exit(1)
+    if lock is None:
+        QMessageBox.information(
+            None, "DroidOps", "DroidOps is already running, or the instance lock is unavailable."
+        )
+        sys.exit(0)
     app.setStyleSheet(STYLE)
     app.setWindowIcon(QIcon(str(resource("app.ico"))))
-    window = Clicker()
-    window.show()
-    sys.exit(app.exec())
+    try:
+        window = Clicker()
+        window.show()
+        result = app.exec()
+    finally:
+        lock.unlock()
+    sys.exit(result)

@@ -36,3 +36,5 @@ tesserocr==2.12.0
 tqdm==4.70.1
 urllib3==2.8.0
 vgamepad==0.2.0
+dxcam==0.3.0
+comtypes==1.5.0

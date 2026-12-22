@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.0.64
+
+- Faster Droid Watch capture via DXcam on supported primary displays, with MSS fallback, unchanged-frame filtering and retry of transient capture errors.
+- Earlier complete-match alerts and duplicate-alert protection.
+- Emma voice across all 45 variant/rarity alerts, World Mission and Rebirth; original chimes and repeats unchanged.
+- Optional one-time notification-area visibility warning and updated footer status.
+- Single-instance guard to prevent overlapping app sessions.
+
+## 1.0.63
+
+- Credit Target requests forced Windows shutdown after its existing cancellable warning and final qualifying reading.
+
+## 1.0.62
+
+- Independent reference windows with resize-to-fit, mouse-wheel zoom at the pointer, drag-to-pan and zoom slider up to 800%.
+
 ## 1.0.60
 
 - Drag zoomed SRB cycle and fusion images with the left mouse button.

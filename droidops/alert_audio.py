@@ -1,6 +1,8 @@
 """One GUI-thread playback queue for Droid Watch, timer voices and warning tones."""
 
 from collections import deque
+import logging
+import time
 from pathlib import Path
 import pkgutil
 
@@ -21,14 +23,21 @@ class AlertAudio(QObject):
         self.queue = deque()
         self.files = {}
         self.current = self.sound = None
+        self.started = False
+        self.queued_at = {}
         self.delay = QTimer(self, singleShot=True)
         self.delay.timeout.connect(self.advance)
 
     def enqueue(self, key, source, valid=lambda: True, error=None):
-        self.queue.append((key, source, valid, error))
+        item = (key, source, valid, error)
+        self.queued_at[id(item)] = time.monotonic()
+        self.queue.append(item)
         self.advance()
 
     def cancel(self, key, stop=False):
+        for item in self.queue:
+            if item[0] == key:
+                self.queued_at.pop(id(item), None)
         self.queue = deque(item for item in self.queue if item[0] != key)
         if stop and self.current and self.current[0] == key:
             self.finish()
@@ -51,8 +60,10 @@ class AlertAudio(QObject):
         while self.queue:
             item = self.queue.popleft()
             if not item[2]():
+                self.queued_at.pop(id(item), None)
                 continue
             self.current = item
+            self.started = False
             if item[1] is None:
                 QApplication.beep()
                 self.finish(1000)
@@ -73,7 +84,15 @@ class AlertAudio(QObject):
         sound = self.sound
         if sound is None or self.sender() is not sound:
             return
-        if sound.status() == sound.Status.Ready:
+        if sound.status() == sound.Status.Ready and not self.started:
+            self.started = True
+            queued = self.queued_at.pop(id(self.current), time.monotonic())
+            logging.getLogger("droid_watch").info(
+                "audio_start key=%s clip=%s queue_ms=%.0f",
+                self.current[0],
+                Path(self.current[1]).name,
+                1000 * (time.monotonic() - queued),
+            )
             sound.play()
         elif sound.status() == sound.Status.Error:
             self.failed()
@@ -91,6 +110,10 @@ class AlertAudio(QObject):
 
     def finish(self, pause=150):
         sound, self.sound = self.sound, None
+        if self.current:
+            self.queued_at.pop(id(self.current), None)
+            if self.started:
+                logging.getLogger("droid_watch").info("audio_end key=%s", self.current[0])
         self.current = None
         if sound:
             sound.stop()

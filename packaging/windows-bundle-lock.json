@@ -77,6 +77,36 @@
     },
     {
       "download_info": {
+        "url": "https://files.pythonhosted.org/packages/89/dc/818b43a6766800973e1611aeaff55e20cb38e36f3c499db1795838675f44/comtypes-1.5.0-py3-none-any.whl",
+        "archive_info": {
+          "hashes": {
+            "sha256": "c648ed3b243b1eb3b7cb893a873d1b35104ca1c8922061f4b1efafeb255bacb5"
+          },
+          "hash": "sha256=c648ed3b243b1eb3b7cb893a873d1b35104ca1c8922061f4b1efafeb255bacb5"
+        }
+      },
+      "metadata": {
+        "name": "comtypes",
+        "version": "1.5.0"
+      }
+    },
+    {
+      "download_info": {
+        "url": "https://files.pythonhosted.org/packages/be/a0/ef29032254cfb88d0ad595579c1cc9912dbd0d0ca8a525e0a235e87f5098/dxcam-0.3.0-cp314-cp314-win_amd64.whl",
+        "archive_info": {
+          "hashes": {
+            "sha256": "f08a8505b4ea0afbf1ad9f741c512030ef9119dd029f65a08a0e635f616113e0"
+          },
+          "hash": "sha256=f08a8505b4ea0afbf1ad9f741c512030ef9119dd029f65a08a0e635f616113e0"
+        }
+      },
+      "metadata": {
+        "name": "dxcam",
+        "version": "0.3.0"
+      }
+    },
+    {
+      "download_info": {
         "url": "https://files.pythonhosted.org/packages/e8/2d/d2a548598be01649e2d46231d151a6c56d10b964d94043a335ae56ea2d92/flatbuffers-25.12.19-py2.py3-none-any.whl",
         "archive_info": {
           "hashes": {
@@ -437,21 +467,6 @@
     },
     {
       "download_info": {
-        "url": "https://files.pythonhosted.org/packages/92/9d/c4e665119135114480843e7ab388fa94d8480650450e6f8e26b70d323a4c/urllib3-2.8.0-py3-none-any.whl",
-        "archive_info": {
-          "hashes": {
-            "sha256": "0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3"
-          },
-          "hash": "sha256=0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3"
-        }
-      },
-      "metadata": {
-        "name": "urllib3",
-        "version": "2.8.0"
-      }
-    },
-    {
-      "download_info": {
         "url": "https://files.pythonhosted.org/packages/ef/55/6dc6d6bb953bdfc52519a0059592c52b6e3b8ad51cf8256dffceb55b0610/setuptools-84.2.1-py3-none-any.whl",
         "archive_info": {
           "hashes": {
@@ -538,6 +553,21 @@
       "metadata": {
         "name": "tqdm",
         "version": "4.70.1"
+      }
+    },
+    {
+      "download_info": {
+        "url": "https://files.pythonhosted.org/packages/92/9d/c4e665119135114480843e7ab388fa94d8480650450e6f8e26b70d323a4c/urllib3-2.8.0-py3-none-any.whl",
+        "archive_info": {
+          "hashes": {
+            "sha256": "0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3"
+          },
+          "hash": "sha256=0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3"
+        }
+      },
+      "metadata": {
+        "name": "urllib3",
+        "version": "2.8.0"
       }
     }
   ]

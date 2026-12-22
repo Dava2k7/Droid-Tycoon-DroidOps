@@ -19,10 +19,12 @@ import time
 from .alert_audio import audio
 
 from mss import MSS
+from mss.exception import ScreenShotError
 from .session_alert_history import SessionAlertHistory
 from .resources import asset_path
 from . import __version__
 from .scan_limits import configure_native_threads, scanner_over_budget, validate_capture_region
+from .screen_capture import NO_NEW_FRAME, ScreenCapture
 from .hybrid_droid_detection import (
     EvidenceWriter,
     RapidFallback,
@@ -84,7 +86,14 @@ PAIR_LABELS = VARIANT_WORDS | RARITY_WORDS
 HUD_MARKERS = {"droid", "blueprint"}
 HUD_WORDS = CARD_BOUNDARIES | HUD_MARKERS
 LABEL_PREFIXES = {label[:length] for label in PAIR_LABELS for length in range(1, len(label))}
-SCAN_INTERVAL = 0.125  # At most eight captures per second in the independent process.
+SCAN_INTERVAL = 0.125  # Fast path for a small crop with no backlog.
+LARGE_CAPTURE_PIXELS = 750_000
+LARGE_CAPTURE_INTERVAL = 0.30
+BACKLOG_CAPTURE_INTERVAL = 0.40
+SLOW_CAPTURE_SECONDS = 0.50
+SLOW_CAPTURE_DELAY = 1.0
+CAPTURE_RETRY_DELAYS = (1.0, 2.0, 4.0)
+CAPTURE_RETRY_WINDOW = 60.0
 CAPTURE_BUFFER_SIZE = 4
 CAPTURE_BUFFER_BYTES = 8 * 1024 * 1024
 COMBAT_PASS_INTERVAL = 0.20
@@ -92,7 +101,8 @@ LABEL_MEMORY_SECONDS = 0.32
 REAPPEAR_AFTER = 4.0  # avoid suppressing a distinct repeat spawn for twelve seconds
 CONFIRMED_CLEAR_SECONDS = 0.48
 WATCH_MARGIN = 48
-PAUSED_STATUS = "Paused · Keep the selected Fortnite area visible (it may be out of focus)."
+PAUSED_STATUS = "Droid Watch cannot see the notification area. Keep Fortnite visible."
+BLOCKED_WARNING_KEY = ("watch", "area_not_visible")
 
 
 @dataclass(frozen=True)
@@ -266,7 +276,7 @@ class DroidTracker:
                 row.missing_since = None
                 row.clear_since = None
 
-    def update(self, matches, now, image=None, origin=(0, 0)):
+    def update(self, matches, now, image=None, origin=(0, 0), *, partial=False):
         observed = {}
         for match in matches:
             observed.setdefault(match.pair, []).append(match)
@@ -274,6 +284,10 @@ class DroidTracker:
         updated = {}
         new_matches = []
         for pair in self.tracks.keys() | observed.keys():
+            if partial and pair not in observed:
+                # A quick pass is positive evidence only, not a complete scene.
+                updated[pair] = self.tracks[pair]
+                continue
             present = observed.get(pair, [])
             remembered = [
                 row
@@ -310,6 +324,9 @@ class DroidTracker:
                 rows.append(row)
             for index, row in enumerate(remembered):
                 if index in used:
+                    continue
+                if partial:
+                    rows.append(row)
                     continue
                 # A missing OCR read is not evidence of a despawn if both
                 # label outlines are still visible in the same place.
@@ -884,6 +901,21 @@ def combat_text_mask(history):
     return ImageChops.lighter(filled, moving)
 
 
+def context_verified_pairs(matches, words):
+    """Fast path: exact pair and visible spawn context, no inferred labels."""
+    verified = []
+    for match in matches:
+        if (
+            match.pair in ALERT_CHOICES
+            and len(match.labels) == 2
+            and not any(word.approximate for word in match.labels)
+            and spawn_context(match, words)
+            and not any(duplicate_notification(old, match) for old in verified)
+        ):
+            verified.append(match)
+    return sorted(verified, key=lambda match: (match.box[1], match.box[0]))
+
+
 def recognise(
     ocr,
     frame,
@@ -894,6 +926,7 @@ def recognise(
     recent_reads=None,
     captured_at=0.0,
     return_uncertain=False,
+    on_confirmed=None,
 ):
     from tesserocr import PSM
 
@@ -911,6 +944,24 @@ def recognise(
         colour_words = read_words(ocr, image, origin, native_scale=True)
         primary.extend(colour_words)
         matches = matching_droids(primary)
+
+    fast_verified = []
+
+    def report_verified(words):
+        if on_confirmed is None:
+            return
+        verified = context_verified_pairs(matches, words)
+        if any(not any(duplicate_notification(old, m) for old in fast_verified) for m in verified):
+            # Include all verified rows on this frame so the tracker can assign
+            # simultaneous identical names to the correct distinct positions.
+            on_confirmed(verified)
+            fast_verified.extend(
+                m
+                for m in verified
+                if not any(duplicate_notification(old, m) for old in fast_verified)
+            )
+
+    report_verified(primary)
 
     # The feed uses brightly coloured letters with dark outlines. Luminance
     # alone can lose the pink Mythic label on blue scenery, so also read the
@@ -959,6 +1010,7 @@ def recognise(
             if (word.text in HUD_WORDS or MERGED_HUD_MARKER.fullmatch(word.text))
             and not any(same_notification(word, old) for old in observed if old.text in HUD_WORDS)
         )
+        report_verified(row_evidence)
     if recent_reads is not None:
         recovered = recover_hud_labels(observed, image, origin, recent_reads, captured_at)
         if recovered:
@@ -968,6 +1020,7 @@ def recognise(
         recent_reads.append((captured_at, image, observed))
     retry_hud_rows(ocr, observed, matches, gray, maximum, origin)
     row_evidence.extend(observed)
+    report_verified(row_evidence)
     recover_spawn_rows(ocr, row_evidence, matches, gray, maximum, origin)
     wanted = []
     uncertain = []
@@ -1305,6 +1358,29 @@ class _ProcessEventSignal:
                 return
 
 
+def capture_wait_seconds(area, backlog, elapsed):
+    """Give Windows and OCR breathing room before requesting another frame."""
+    delay = SCAN_INTERVAL
+    if not area:
+        delay = LARGE_CAPTURE_INTERVAL
+    elif (area[2] - area[0]) * (area[3] - area[1]) >= LARGE_CAPTURE_PIXELS:
+        delay = LARGE_CAPTURE_INTERVAL
+    if backlog:
+        delay = max(delay, BACKLOG_CAPTURE_INTERVAL)
+    if elapsed >= SLOW_CAPTURE_SECONDS:
+        return SLOW_CAPTURE_DELAY
+    return max(0.025, delay - elapsed)
+
+
+def capture_wait(cancelled, finished, delay):
+    """A bounded sleep which also responds to either stop signal."""
+    deadline = time.monotonic() + delay
+    while not cancelled.is_set() and not finished.is_set():
+        remaining = deadline - time.monotonic()
+        if remaining <= 0 or finished.wait(min(remaining, 0.1)):
+            break
+
+
 class _StandaloneDroidScanner:
     """Scanner-only host: no QApplication, widgets, or virtual controller."""
 
@@ -1321,8 +1397,8 @@ class _StandaloneDroidScanner:
         return asset_path(name)
 
     # Reuse the same tested capture and detection code, without duplication.
-    def capture_frames(self, target, cancelled, finished, publish):
-        return DroidAlert.capture_frames(self, target, cancelled, finished, publish)
+    def capture_frames(self, target, cancelled, finished, publish, has_backlog=None):
+        return DroidAlert.capture_frames(self, target, cancelled, finished, publish, has_backlog)
 
 
 def scan_in_separate_process(
@@ -1390,6 +1466,11 @@ class DroidAlert(QObject):
         self.process_events = None
         self.state = "Off"
         self.watch_visible = False
+        self.blocked_warned = False
+        self.blocked_warning_timer = QTimer(self)
+        self.blocked_warning_timer.setSingleShot(True)
+        self.blocked_warning_timer.setInterval(1000)
+        self.blocked_warning_timer.timeout.connect(self.announce_blocked_area)
         self.last_match = ""
         self.error_dialog = None
         self.last_health_at = 0.0
@@ -1470,7 +1551,7 @@ class DroidAlert(QObject):
             self.enabled_pairs.add(pair)
         else:
             self.enabled_pairs.discard(pair)
-            audio().cancel(("watch", pair))
+            audio().cancel(("watch", pair), stop=True)
         self.settings.setValue(PAIR_SETTING_PREFIX + pair, enabled)
 
     def queue_alert(self, pair):
@@ -1485,7 +1566,7 @@ class DroidAlert(QObject):
             self.set_state(f"Alarm could not play {pair}")
 
         audio().enqueue(("watch", pair), path, error=failed)
-        watch_logger().info("alert_queued pair=%s", pair)
+        watch_logger().info("alert_queued pair=%s clip=%s", pair, filename)
         return True
 
     def test_alert(self):
@@ -1610,12 +1691,36 @@ class DroidAlert(QObject):
             self.error_dialog = message
             message.show()
 
+    def announce_blocked_area(self):
+        if (
+            not self.active
+            or self.watch_visible
+            or self.blocked_warned
+            or not self.settings.value("droidAlert/blocked_voice", True, type=bool)
+        ):
+            return
+        token = self.cancel
+        self.blocked_warned = True
+        audio().enqueue(
+            BLOCKED_WARNING_KEY,
+            Path(self.resource("watch_area_unseen.wav")),
+            valid=lambda: self.active and self.cancel is token and not self.watch_visible,
+        )
+        watch_logger().info("watch_area_voice_warning queued")
+
     def on_visibility_changed(self, cancelled, visible):
         if self.active and self.cancel is cancelled:
             self.watch_visible = visible
             self.last_health_at = time.monotonic()
-            if not visible:
+            if visible:
+                self.blocked_warning_timer.stop()
+                self.blocked_warned = False
+                # Discard a queued warning if visibility recovered before it began.
+                audio().cancel(BLOCKED_WARNING_KEY)
+            else:
                 self.health_degraded = False
+                if not self.blocked_warned and not self.blocked_warning_timer.isActive():
+                    self.blocked_warning_timer.start()
             status = (
                 "Watching Fortnite · other-monitor work is supported while notifications stay visible."
                 if visible
@@ -1667,6 +1772,8 @@ class DroidAlert(QObject):
         token = threading.Event()
         self.cancel = token
         self.watch_visible = False
+        self.blocked_warned = False
+        self.blocked_warning_timer.stop()
         self.last_health_at = time.monotonic()
         self.health_degraded = False
         self.set_state("Starting independent droid scanner…")
@@ -1769,6 +1876,9 @@ class DroidAlert(QObject):
             if self.process_stop is not None:
                 self.process_stop.set()
             self.set_state("Off")
+        self.blocked_warning_timer.stop()
+        self.blocked_warned = False
+        audio().cancel(BLOCKED_WARNING_KEY, stop=True)
         for pair in ALERT_CHOICES:
             audio().cancel(("watch", pair), stop=True)
 
@@ -1786,7 +1896,7 @@ class DroidAlert(QObject):
             process.terminate()
             process.join(timeout=0.5)
 
-    def capture_frames(self, target, cancelled, finished, publish):
+    def capture_frames(self, target, cancelled, finished, publish, has_backlog=None):
         give_background_scan_lower_priority()
         try:
             visibility = FortniteVisibility(self.is_fortnite_window)
@@ -1796,69 +1906,121 @@ class DroidAlert(QObject):
             segment = 0
             window_hint = None
             next_window_search = 0.0
-            with MSS() as screen:
-                while not cancelled.is_set() and not finished.is_set():
-                    captured_at = time.monotonic()
-                    if isinstance(target, RelativeWatchArea):
-                        # Re-evaluate from the Fortnite client rect so moving
-                        # the game window does not invalidate the saved area.
-                        if window_hint is None or not visibility.window_drawn(window_hint):
-                            window_hint = None
-                            if captured_at >= next_window_search:
-                                window_hint = find_game_window(self.is_fortnite_window)
-                                next_window_search = captured_at + 1.0
-                        bounds = client_area(window_hint) if window_hint else None
-                        region = project_watch_area(bounds, target) if bounds else None
-                        window = visibility.visible_window(region) if region else None
-                        if window_hint and not window and not visibility.window_drawn(window_hint):
-                            window_hint = None
-                    else:
-                        region = target
-                        window = visibility.visible_window(region)
-                    capture_region = region
-                    if window and region:
-                        validate_capture_region(region)
-                        padded = padded_region(region, client_area(window))
-                        try:
-                            validate_capture_region(padded)
-                        except ValueError:
-                            padded = region
-                        if padded != region and visibility.area_clear(window, padded):
-                            capture_region = padded
-                    if window:
-                        validate_capture_region(capture_region)
-                    frame = screen.grab(capture_region) if window else None
-                    # A single Windows overlay/hit-test glitch must not flip
-                    # the status to PAUSED. Only a sustained lack of visible
-                    # game pixels is treated as a pause (OCR does not determine
-                    # this status: an unchanged notification area remains ON).
-                    # Region was already checked above. Do not repeat a full
-                    # WindowFromPhysicalPoint / Z-order sweep after each grab.
-                    visible = frame is not None and window is not None
-                    if visible:
-                        visibility_lost_at = None
-                        if previously_visible is not True:
-                            segment += 1
-                            previously_visible = True
-                            self.visibility_changed.emit(cancelled, True)
-                            log.info("watch_area_visible region=%s hwnd=%s", capture_region, window)
-                        publish((captured_at, (segment, window, capture_region), frame))
-                    else:
-                        if visibility_lost_at is None:
-                            visibility_lost_at = captured_at
-                        if previously_visible is None or captured_at - visibility_lost_at >= 0.65:
-                            if previously_visible is not False:
-                                segment += 1
-                                previously_visible = False
-                                self.visibility_changed.emit(cancelled, False)
-                                log.warning(
-                                    "watch_area_paused game_window=%s selected_region=%s "
-                                    "hint_drawn=%s",
-                                    window_hint,
-                                    region,
-                                    visibility.window_drawn(window_hint) if window_hint else False,
-                                )
-                    finished.wait(max(0, SCAN_INTERVAL - (time.monotonic() - captured_at)))
+            recent_failures = deque()
+            while not cancelled.is_set() and not finished.is_set():
+                try:
+                    with ScreenCapture(MSS, log) as screen:
+                        while not cancelled.is_set() and not finished.is_set():
+                            captured_at = time.monotonic()
+                            backlog = has_backlog() if has_backlog else False
+                            if isinstance(target, RelativeWatchArea):
+                                # Re-evaluate from the Fortnite client rect so moving
+                                # the game window does not invalidate the saved area.
+                                if window_hint is None or not visibility.window_drawn(window_hint):
+                                    window_hint = None
+                                    if captured_at >= next_window_search:
+                                        window_hint = find_game_window(self.is_fortnite_window)
+                                        next_window_search = captured_at + 1.0
+                                bounds = client_area(window_hint) if window_hint else None
+                                region = project_watch_area(bounds, target) if bounds else None
+                                window = visibility.visible_window(region) if region else None
+                                if (
+                                    window_hint
+                                    and not window
+                                    and not visibility.window_drawn(window_hint)
+                                ):
+                                    window_hint = None
+                            else:
+                                region = target
+                                window = visibility.visible_window(region)
+                            capture_region = region
+                            if window and region:
+                                validate_capture_region(region)
+                                padded = padded_region(region, client_area(window))
+                                try:
+                                    validate_capture_region(padded)
+                                except ValueError:
+                                    padded = region
+                                if padded != region and visibility.area_clear(window, padded):
+                                    capture_region = padded
+                            if window:
+                                validate_capture_region(capture_region)
+                            frame = screen.grab(capture_region) if window else None
+                            # A single Windows overlay/hit-test glitch must not flip
+                            # the status to PAUSED. Only a sustained lack of visible
+                            # game pixels is treated as a pause (OCR does not determine
+                            # this status: an unchanged notification area remains ON).
+                            # Region was already checked above. Do not repeat a full
+                            # WindowFromPhysicalPoint / Z-order sweep after each grab.
+                            visible = frame is not None and window is not None
+                            if visible:
+                                visibility_lost_at = None
+                                if previously_visible is not True:
+                                    segment += 1
+                                    previously_visible = True
+                                    self.visibility_changed.emit(cancelled, True)
+                                    log.info(
+                                        "watch_area_visible region=%s hwnd=%s",
+                                        capture_region,
+                                        window,
+                                    )
+                                if frame is not NO_NEW_FRAME:
+                                    publish((captured_at, (segment, window, capture_region), frame))
+                            else:
+                                if visibility_lost_at is None:
+                                    visibility_lost_at = captured_at
+                                if (
+                                    previously_visible is None
+                                    or captured_at - visibility_lost_at >= 0.65
+                                ):
+                                    if previously_visible is not False:
+                                        segment += 1
+                                        previously_visible = False
+                                        self.visibility_changed.emit(cancelled, False)
+                                        log.warning(
+                                            "watch_area_paused game_window=%s selected_region=%s "
+                                            "hint_drawn=%s",
+                                            window_hint,
+                                            region,
+                                            visibility.window_drawn(window_hint)
+                                            if window_hint
+                                            else False,
+                                        )
+                            capture_wait(
+                                cancelled,
+                                finished,
+                                capture_wait_seconds(
+                                    capture_region if visible else None,
+                                    backlog,
+                                    time.monotonic() - captured_at,
+                                ),
+                            )
+                except ScreenShotError as exc:
+                    if cancelled.is_set() or finished.is_set():
+                        break
+                    # Recreate the capture context, rather than repeatedly using
+                    # potentially invalid Windows graphics handles.
+                    if previously_visible is not False:
+                        previously_visible = False
+                        self.visibility_changed.emit(cancelled, False)
+                    visibility_lost_at = None
+                    window_hint = None
+                    next_window_search = 0.0
+                    publish(None)  # Invalidate pending frames from the failed context.
+                    now = time.monotonic()
+                    while recent_failures and now - recent_failures[0] >= CAPTURE_RETRY_WINDOW:
+                        recent_failures.popleft()
+                    if len(recent_failures) >= len(CAPTURE_RETRY_DELAYS):
+                        raise
+                    retry_delay = CAPTURE_RETRY_DELAYS[len(recent_failures)]
+                    recent_failures.append(now)
+                    log.warning(
+                        "capture_retry attempt=%s delay=%s error=%s",
+                        len(recent_failures),
+                        retry_delay,
+                        exc,
+                    )
+                    capture_wait(cancelled, finished, retry_delay)
         except Exception as exc:
             publish(exc)
 
@@ -1886,8 +2048,15 @@ class DroidAlert(QObject):
         ready = threading.Condition()
         finished = threading.Event()
 
+        def has_backlog():
+            with ready:
+                return bool(frames)
+
         def publish(item):
             with ready:
+                if item is None:
+                    frames.clear()
+                    return
                 if not isinstance(item, Exception):
                     counts["captured"] += 1
                     if len(frames) >= 2 and all(
@@ -1910,7 +2079,9 @@ class DroidAlert(QObject):
                 ready.notify()
 
         capture = threading.Thread(
-            target=self.capture_frames, args=(region, cancelled, finished, publish), daemon=True
+            target=self.capture_frames,
+            args=(region, cancelled, finished, publish, has_backlog),
+            daemon=True,
         )
         try:
             from tesserocr import OEM, PSM, PyTessBaseAPI
@@ -1963,7 +2134,8 @@ class DroidAlert(QObject):
                     if (
                         last_capture is None
                         or view != last_capture[0]
-                        or captured_at - last_capture[1] > 3 * SCAN_INTERVAL
+                        or captured_at - last_capture[1]
+                        > max(3 * SCAN_INTERVAL, BACKLOG_CAPTURE_INTERVAL + 0.1)
                     ):
                         history.clear()
                         recent_reads.clear()
@@ -1984,6 +2156,30 @@ class DroidAlert(QObject):
                     ):
                         combat_mask = combat_text_mask(history)
                         next_combat_pass = captured_at + COMBAT_PASS_INTERVAL
+
+                    def report_matches(new_matches):
+                        for match in new_matches:
+                            if cancelled.is_set():
+                                break
+                            log.info("new_occurrence pair=%s", match.pair)
+                            self.found.emit(cancelled, match.pair)
+                            counts["alerts_sent"] += 1
+                            evidence.submit(image, "confirmed", match.pair, captured_at, gap=0.5)
+
+                    def report_fast(verified):
+                        if cancelled.is_set():
+                            return
+                        new_matches = tracker.update(
+                            verified, captured_at, image, capture_region[:2], partial=True
+                        )
+                        if new_matches:
+                            log.info(
+                                "fast_alert age_ms=%.0f count=%s",
+                                1000 * (time.monotonic() - captured_at),
+                                len(new_matches),
+                            )
+                        report_matches(new_matches)
+
                     if changed or combat_mask is not None:
                         began = time.monotonic()
                         matches, uncertain = recognise(
@@ -1995,6 +2191,7 @@ class DroidAlert(QObject):
                             recent_reads=recent_reads,
                             captured_at=captured_at,
                             return_uncertain=True,
+                            on_confirmed=report_fast,
                         )
                         # Independently inspect difficult frames. Rate-limited
                         # to avoid a second engine overwhelming the capture queue.
@@ -2092,13 +2289,7 @@ class DroidAlert(QObject):
                             },
                         )
                         next_health = heartbeat_at + 2.0
-                    for match in tracker.update(matches, captured_at, image, capture_region[:2]):
-                        if cancelled.is_set():
-                            break
-                        log.info("new_occurrence pair=%s", match.pair)
-                        evidence.submit(image, "confirmed", match.pair, captured_at, gap=0.5)
-                        self.found.emit(cancelled, match.pair)
-                        counts["alerts_sent"] += 1
+                    report_matches(tracker.update(matches, captured_at, image, capture_region[:2]))
                     if cooldown:
                         cancelled.wait(cooldown)
         except Exception as exc:
@@ -2183,6 +2374,19 @@ class DroidAlert(QObject):
             lambda enabled: self.settings.setValue("droidAlert/auto_start", enabled)
         )
         layout.addWidget(auto_watch)
+        blocked_voice = QCheckBox("Voice warning when the notification area is not visible")
+        blocked_voice.setChecked(self.settings.value("droidAlert/blocked_voice", True, type=bool))
+
+        def set_blocked_voice(enabled):
+            self.settings.setValue("droidAlert/blocked_voice", enabled)
+            if not enabled:
+                self.blocked_warning_timer.stop()
+                audio().cancel(BLOCKED_WARNING_KEY, stop=True)
+            elif self.active and not self.watch_visible and not self.blocked_warned:
+                self.blocked_warning_timer.start()
+
+        blocked_voice.toggled.connect(set_blocked_voice)
+        layout.addWidget(blocked_voice)
         evidence_toggle = QCheckBox("Keep local screenshots of detected notifications")
         evidence_toggle.setChecked(
             self.settings.value("droidAlert/save_evidence", False, type=bool)
