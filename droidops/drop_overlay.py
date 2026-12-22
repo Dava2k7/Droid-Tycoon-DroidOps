@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .checkbox_style import alert_checkbox_style
 from .drop_timers import (
     DEFAULT_ADVANCE_SECONDS,
     DEFAULT_MINUTES,
@@ -75,7 +76,7 @@ QDialog#dropSettings QLineEdit, QDialog#dropSettings QSpinBox {
 QDialog#dropSettings QLabel#dropError { color: #ff9bad; }
 QFrame#dropStrip { background: rgba(13, 14, 22, 226);
     border: 1px solid #78566e; border-radius: 8px; }
-"""
+""" + alert_checkbox_style()
 
 
 def read_setting(settings, key, default, lo, hi):
