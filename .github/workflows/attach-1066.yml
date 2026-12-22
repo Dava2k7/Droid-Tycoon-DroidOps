@@ -1,0 +1,69 @@
+name: Publish verified DroidOps 1.0.66 installer
+on:
+  push:
+    branches: [stage-droidops-1066]
+    paths: [.github/workflows/attach-1066.yml]
+permissions:
+  actions: read
+  contents: write
+  pull-requests: read
+concurrency:
+  group: attach-droidops-1066
+jobs:
+  release:
+    if: github.repository == 'Dava2k7/Droid-Tycoon-DroidOps'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: Dava2k7/Droid-Tycoon-DroidOps
+    steps:
+      - name: Verify build, merge and installer before publishing
+        shell: bash
+        run: |
+          set -euo pipefail
+          head=ee151804dd1c04c2f38dca67c49721cf7c8f6c17
+          run=51177969828
+          setup=Danksy_DroidOps_1.0.66_Windows_Setup.exe
+          test "$(gh api "repos/$GH_REPO/actions/runs/$run" --jq .conclusion)" = success
+          test "$(gh api "repos/$GH_REPO/actions/runs/$run" --jq .head_sha)" = "$head"
+          test "$(gh api "repos/$GH_REPO/pulls/7" --jq .merged)" = true
+          test "$(gh api "repos/$GH_REPO/pulls/7" --jq .head.sha)" = "$head"
+          target=$(gh api "repos/$GH_REPO/pulls/7" --jq .merge_commit_sha)
+          test "$(gh api "repos/$GH_REPO/branches/main" --jq .commit.sha)" = "$target"
+          test "$(gh api "repos/$GH_REPO/git/commits/$target" --jq .tree.sha)" = "$(gh api "repos/$GH_REPO/git/commits/$head" --jq .tree.sha)"
+          gh api "repos/$GH_REPO/actions/runs/$run/artifacts" > artifacts.json
+          artifact=$(jq -er '.artifacts | map(select(.name == "Danksy-DroidOps-Windows" and .expired == false)) | if length == 1 then .[0].id else error("Artifact missing or ambiguous") end' artifacts.json)
+          digest=$(jq -er --argjson id "$artifact" '.artifacts[] | select(.id==$id) | .digest | select(startswith("sha256:")) | sub("^sha256:";"")' artifacts.json)
+          gh api "repos/$GH_REPO/actions/artifacts/$artifact/zip" > package.zip
+          printf '%s  package.zip\n' "$digest" | sha256sum -c -
+          unzip -j package.zip "$setup" SHA256SUMS.txt RELEASE_NOTES.md -d verified
+          cd verified
+          test "$(awk '{print $2}' SHA256SUMS.txt)" = "$setup"
+          sha256sum -c SHA256SUMS.txt
+          printf '%s  RELEASE_NOTES.md\n' 461157080b69d20c8302d2cab9fb622b85829c65b771344a95b066d4c4a4bf16 | sha256sum -c -
+          if gh release view v1.0.66 >/dev/null 2>&1; then
+            echo 'v1.0.66 already exists; stop rather than overwrite.'
+            exit 1
+          fi
+          gh release create v1.0.66 "$setup" SHA256SUMS.txt --draft --target "$target" --title "DroidOps 1.0.66" --notes-file RELEASE_NOTES.md
+          id=$(gh api "repos/$GH_REPO/releases?per_page=100" --jq '.[] | select(.tag_name == "v1.0.66" and .draft == true) | .id')
+          test -n "$id"
+          gh api "repos/$GH_REPO/releases/$id" > release.json
+          python - "$setup" "$target" <<'PY'
+          import hashlib, json, pathlib, sys
+          doc = json.load(open("release.json"))
+          assert doc["draft"] and doc["tag_name"] == "v1.0.66"
+          assert doc["target_commitish"] == sys.argv[2]
+          assert (doc.get("body") or "").strip() == pathlib.Path("RELEASE_NOTES.md").read_text().strip()
+          assets = {a["name"]: a for a in doc["assets"]}
+          assert set(assets) == {sys.argv[1], "SHA256SUMS.txt"}
+          for name, asset in assets.items():
+              path = pathlib.Path(name)
+              assert asset["size"] == path.stat().st_size, name
+              digest = hashlib.file_digest(path.open("rb"), "sha256").hexdigest()
+              assert asset["digest"] == "sha256:" + digest, name
+              print(name, digest, "verified")
+          PY
+          gh release edit v1.0.66 --draft=false --latest
+          gh release view v1.0.66 --json isDraft,tagName,assets,targetCommitish
