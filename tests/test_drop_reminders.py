@@ -138,7 +138,6 @@ def test_reminder_menu_saves_independent_options(tmp_path, monkeypatch):
         app.processEvents()
 
 
-
 def test_actual_drop_update_is_focus_independent(monkeypatch):
     """Exercise DropTimers.update, not merely the pure scheduling helper."""
     from droidops import drop_overlay as overlay
