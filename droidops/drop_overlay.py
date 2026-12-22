@@ -21,10 +21,14 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .alert_audio import audio
 from .checkbox_style import alert_checkbox_style
+from .resources import asset_path
 from .drop_timers import (
     DEFAULT_ADVANCE_SECONDS,
     DEFAULT_MINUTES,
+    DropReminderGate,
+    drop_occurrence,
     countdown_text,
     format_minutes,
     parse_minutes,
@@ -60,6 +64,7 @@ def monitor_area(hwnd):
 PREFIX = "dropTimers/"
 DEFAULT_Y = 4
 DISPLAY_ORDER = ("Kyber", "Mythic", "Stellar")
+REMINDER_FILES = {name: f"drop_reminder_{name.lower()}.wav" for name in DISPLAY_ORDER}
 COLORS = {"Kyber": "#b5ecff", "Mythic": "#ff6060", "Stellar": "#ffd700"}
 STYLE = """
 QDialog#dropSettings { background: #111219; }
@@ -218,6 +223,12 @@ class DropTimers:
                 )
             except ValueError:
                 self.schedule[name] = default
+        self.reminders = {
+            name
+            for name in DISPLAY_ORDER
+            if settings.value(PREFIX + "reminder/" + name, False, type=bool)
+        }
+        self.reminder_gate = DropReminderGate()
         self.overlay = GameOverlay()
         self.preview = None
         self.preview_advance = None
@@ -271,6 +282,7 @@ class DropTimers:
                 now,
                 self.preview_advance if self.preview_advance is not None else self.advance_seconds,
             )
+        self.update_reminders(now)
         if self.enabled:
             game = self.game_window()
             bounds = (
@@ -294,13 +306,42 @@ class DropTimers:
         self.overlay.hide()
         self.last_placement = None
 
+    def reminder_valid(self, name, target, now=None):
+        if not self.enabled or name not in self.reminders:
+            return False
+        seconds, current = drop_occurrence(
+            self.schedule[name], now or datetime.now(timezone.utc), self.advance_seconds
+        )
+        # Existing alert playback is shared, but never play a stale one-minute reminder.
+        return current == target and 45 <= seconds <= 60
+
+    def update_reminders(self, now):
+        if not self.enabled:
+            return
+        for name, target in self.reminder_gate.due(
+            self.schedule, self.reminders, now, self.advance_seconds
+        ):
+            audio().enqueue(
+                ("drop-reminder", name),
+                asset_path(REMINDER_FILES[name]),
+                valid=lambda name=name, target=target: self.reminder_valid(name, target),
+            )
+
+    def cancel_reminders(self):
+        for name in DISPLAY_ORDER:
+            audio().cancel(("drop-reminder", name), stop=True)
+
     def save(self):
+        self.cancel_reminders()
         self.settings.setValue(PREFIX + "enabled", self.enabled)
+        for name in DISPLAY_ORDER:
+            self.settings.setValue(PREFIX + "reminder/" + name, name in self.reminders)
         self.settings.setValue(PREFIX + "horizontal", self.horizontal)
         self.settings.setValue(PREFIX + "vertical", self.vertical)
         self.settings.setValue(PREFIX + "advanceSeconds", self.advance_seconds)
         self.settings.setValue(PREFIX + "layoutVersion", 2)
-        for name, minutes in self.schedule.items():
+        for name in DISPLAY_ORDER:
+            minutes = self.schedule[name]
             self.settings.setValue(PREFIX + name, format_minutes(minutes))
         self.settings.sync()
         self.update_button()
@@ -311,7 +352,7 @@ class DropTimers:
         dialog.setObjectName("dropSettings")
         dialog.setWindowTitle("DroidOps | Droid Drop Timer")
         dialog.setStyleSheet(STYLE)
-        dialog.setMinimumWidth(440)
+        dialog.setMinimumWidth(535)
         layout = QVBoxLayout(dialog)
         layout.setContentsMargins(22, 20, 22, 20)
         layout.setSpacing(12)
@@ -321,6 +362,24 @@ class DropTimers:
         self.preview = DropStrip(dialog)
         self.preview_advance = self.advance_seconds
         layout.addWidget(self.preview)
+        header = QLabel("1 minute voice reminder")
+        header.setStyleSheet("font: bold 14px 'Segoe UI';")
+        layout.addWidget(header)
+        reminder_row = QHBoxLayout()
+        reminder_choices = {}
+        for name in DISPLAY_ORDER:
+            box = QCheckBox(name)
+            box.setStyleSheet(f"QCheckBox {{ color: {COLORS[name]}; font-weight: bold; }}")
+            box.setChecked(name in self.reminders)
+            box.setToolTip(f"Voice only: {name} drop in one minute")
+            box.setAccessibleName(f"{name} one minute voice reminder")
+            reminder_choices[name] = box
+            reminder_row.addWidget(box, 1, Qt.AlignmentFlag.AlignHCenter)
+        layout.addLayout(reminder_row)
+        separator = QFrame()
+        separator.setFrameShape(QFrame.Shape.HLine)
+        separator.setStyleSheet("background: #302735; border: 0; max-height: 1px;")
+        layout.addWidget(separator)
         enabled = QCheckBox("Keep drop timer overlay visible (even outside Fortnite)")
         enabled.setChecked(self.enabled)
         layout.addWidget(enabled)
@@ -329,7 +388,8 @@ class DropTimers:
         layout.addWidget(info)
         form = QFormLayout()
         fields = {}
-        for name, minutes in self.schedule.items():
+        for name in DISPLAY_ORDER:
+            minutes = self.schedule[name]
             edit = QLineEdit(format_minutes(minutes))
             edit.setAccessibleName(name + " UTC minute marks")
             edit.setMaxLength(240)
@@ -384,6 +444,8 @@ class DropTimers:
             x.setValue(0)
             y.setValue(DEFAULT_Y)
             advance.setValue(DEFAULT_ADVANCE_SECONDS)
+            for box in reminder_choices.values():
+                box.setChecked(False)
 
         def apply():
             try:
@@ -392,6 +454,7 @@ class DropTimers:
                 error.setText(str(exc))
                 return
             self.enabled, self.schedule = enabled.isChecked(), schedule
+            self.reminders = {name for name, box in reminder_choices.items() if box.isChecked()}
             self.horizontal, self.vertical = x.value(), y.value()
             self.advance_seconds = advance.value()
             self.save()
@@ -408,5 +471,6 @@ class DropTimers:
             dialog.deleteLater()
 
     def close(self):
+        self.cancel_reminders()
         self.timer.stop()
         self.overlay.close()

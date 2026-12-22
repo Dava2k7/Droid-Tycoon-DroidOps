@@ -2,7 +2,7 @@
 
 DroidOps is my Windows companion app for Droid Tycoon. It brings Droid Watch rarity alerts, Drop Timers, Credit Target, Auto Scrap and the CB-23 mission loop into one desktop window.
 
-**Current version: 1.0.65 · Work In Progress · MIT open source**
+**Current version: 1.0.66 · Work In Progress · MIT open source**
 
 ![Danksy DroidOps 1.0.64 dashboard with the SRB Path/Fusion button and live Droid Watch status](docs/assets/droidops-1.0.64/dashboard.png)
 
@@ -12,7 +12,7 @@ DroidOps is my Windows companion app for Droid Tycoon. It brings Droid Watch rar
 
 ## Download and install
 
-Open this repository's **Releases** section and download **Danksy_DroidOps_1.0.65_Windows_Setup.exe** from the release assets. Run it, follow Setup, and restart Windows if prompted. Then open DroidOps from the desktop or Start menu.
+Open this repository's **Releases** section and download **Danksy_DroidOps_1.0.66_Windows_Setup.exe** from the release assets. Run it, follow Setup, and restart Windows if prompted. Then open DroidOps from the desktop or Start menu.
 
 Setup includes its own Python runtime, application libraries, OCR models, voices, alarms and artwork. It installs the bundled ViGEmBus virtual Xbox controller driver if it is missing. You do not need to install Python, run a BAT file or download dependencies separately to use the installed app.
 
@@ -23,7 +23,7 @@ GitHub's **Source code** downloads are for the source project. Choose the **Wind
 ## What it does
 
 - **Droid Watch:** monitor a selected Sandcrawler notification area with quicker screen capture and announce the exact variant and rarity you have ticked in the new Courtney voice.
-- **Drop Timers:** watch the scheduled Kyber, Mythic and Stellar countdowns, even when Fortnite is out of focus.
+- **Drop Timers:** watch the scheduled Kyber, Mythic and Stellar countdowns, even when Fortnite is out of focus. Enable optional one-minute Courtney voice reminders for each drop.
 - **Credit Target:** preview your displayed balance and set a credit goal, with optional forced PC shutdown and a cancellable 60-second warning.
 - **Auto Scrap:** repeat a selected controller input with saved interval and pulse settings. The Playtime Reward check pauses optional nudges when a claim is available or the timer can't be read.
 - **CB-23 Loop:** run the saved mission sequence, with adjustable camera timing and a separate left-turn test.
@@ -37,7 +37,7 @@ GitHub's **Source code** downloads are for the source project. Choose the **Wind
 
 ## Screenshots
 
-DroidOps 1.0.64 actual Qt interface, rendered in an isolated test environment with no game running. Windows fonts and window borders may differ.
+Updated 1.0.66 Timers/Alerts and Droid Drop Timer screenshots, alongside unchanged feature windows from 1.0.64. Actual Qt interface, rendered in an isolated test environment with no game running. Windows fonts and window borders may differ.
 
 ### SRB Path/Fusion
 
@@ -45,15 +45,15 @@ DroidOps 1.0.64 actual Qt interface, rendered in an isolated test environment wi
 
 ### Timers/Alerts
 
-Open Droid Watch, Droid Drop Timer, World Mission Timer or Rebirth Alert from the current menu.
+Open any of the four tools' settings by clicking its row. The green/grey switch on the right enables or disables it directly.
 
-![DroidOps 1.0.64: Timers/Alerts](docs/assets/droidops-1.0.64/timers-alerts.png)
+![DroidOps 1.0.66: Timers/Alerts](docs/assets/droidops-1.0.66/timers-alerts.png)
 
 ### Droid Drop Timer
 
-Set the Kyber, Mythic and Stellar schedules, timing adjustment and overlay position.
+Set the Kyber, Mythic and Stellar schedules, timing adjustment, overlay position and individual one-minute voice reminders.
 
-![DroidOps 1.0.64: Droid Drop Timer](docs/assets/droidops-1.0.64/droid-drop-timer.png)
+![DroidOps 1.0.66: Droid Drop Timer](docs/assets/droidops-1.0.66/droid-drop-timer.png)
 
 ![Kyber, Mythic and Stellar countdown overlay](docs/assets/droidops-drop-timers.png)
 
@@ -168,10 +168,17 @@ Open a feature for the steps. See the [full user guide](docs/USER_GUIDE.md) for 
 
 <details><summary><strong>Drop Timers</strong></summary>
 <ol>
-<li>Open <strong>Drop Timers</strong>, tick <strong>Keep drop timer overlay visible (even outside Fortnite)</strong> and select <strong>Save</strong>.</li>
+<li>Open <strong>Timers/Alerts → Droid Drop Timer</strong>, tick <strong>Keep drop timer overlay visible (even outside Fortnite)</strong> and select <strong>Save</strong>.</li>
+<li>Tick the individual <strong>1 minute voice reminder</strong> options you want and save. The reminders are voice-only and follow the countdowns even when Fortnite is out of focus.</li>
 <li>Keep the default UTC schedule or change it and adjust the position. The countdowns keep showing when you Alt+Tab or minimise Fortnite.</li>
 </ol>
 </details>
+
+## What's new in 1.0.66
+
+- **Timers/Alerts:** Green and grey switches show which tools are enabled. Click a switch to turn its tool on or off, or click the rest of the row to open its settings.
+- **Droid Drop Timer:** Choose individual one-minute voice reminders for Kyber, Mythic and Stellar. The three new Courtney voice clips have no chimes. They follow the saved UTC schedule and timing adjustment, and do not require Fortnite to be in focus or its notifications to be visible.
+- The reminders are optional and off by default. Enable Droid Drop Timer, tick the reminders you want and save. Switching Droid Drop Timer off also disables its reminders.
 
 ## What's new in 1.0.64
 

@@ -5,12 +5,14 @@ from .rebirth import RebirthGate, monitor as watch_ready
 import threading
 import time
 
-from PySide6.QtCore import QObject, Qt, Signal
+from PySide6.QtCore import QObject, QRectF, QSignalBlocker, Qt, Signal
+from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import (
     QCheckBox,
     QDialog,
     QHBoxLayout,
     QLabel,
+    QMessageBox,
     QPushButton,
     QSpinBox,
     QVBoxLayout,
@@ -33,6 +35,10 @@ def panel(parent, title):
     QDialog#dropSettings QPushButton#choice { text-align: left; font: bold 16px 'Segoe UI';
       background: #251922; border: 1px solid #784055; border-radius: 6px; padding: 14px; }
     QDialog#dropSettings QPushButton#choice:hover { background: #472034; }
+    QDialog#dropSettings QLabel#choiceTitle { color: #fff6f8; font: bold 16px 'Segoe UI'; }
+    QDialog#dropSettings QLabel#choiceStatus { color: #e8e5ee; font: bold 14px 'Segoe UI'; }
+    QDialog#dropSettings QLabel#choiceWarning { color: #e7b976; font: bold 12px 'Segoe UI'; }
+    QDialog#dropSettings QCheckBox#timerSwitch { background: transparent; border: none; padding: 0; margin: 0; }
     """
     )
     dlg.setMinimumWidth(445)
@@ -43,6 +49,75 @@ def panel(parent, title):
     heading.setObjectName("dropTitle")
     layout.addWidget(heading)
     return dlg, layout
+
+
+class TimerSwitch(QCheckBox):
+    """Theme-independent pill with a checked position, keyboard focus and accessible state."""
+
+    def __init__(self, title, parent=None):
+        super().__init__(parent)
+        self.setObjectName("timerSwitch")
+        self.setFixedSize(49, 26)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setAccessibleName(f"{title} enabled")
+        self.toggled.connect(self.update)
+
+    def hitButton(self, pos):
+        return self.rect().contains(pos)
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        on = self.isChecked()
+        track = QColor("#26884e" if on else "#44444c")
+        edge = QColor("#58bc80" if on else "#777780")
+        if self.underMouse():
+            track = track.lighter(112)
+        painter.setPen(QPen(edge, 1))
+        painter.setBrush(track)
+        painter.drawRoundedRect(QRectF(0.5, 0.5, 48, 25), 12.5, 12.5)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor("#f4f9f5" if on else "#b7b7be"))
+        painter.drawEllipse(QRectF(27 if on else 4, 4, 18, 18))
+        if self.hasFocus():
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(QColor("#f4e8ed"), 1, Qt.PenStyle.DotLine))
+            painter.drawRoundedRect(QRectF(1.5, 1.5, 46, 23), 11.5, 11.5)
+
+
+class TimerChoice(QPushButton):
+    """A settings button with a separate, directly actionable switch."""
+
+    def __init__(self, title, parent=None, warning=False):
+        super().__init__(parent)
+        self.setObjectName("choice")
+        self.setMinimumHeight(56)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setAccessibleName(f"{title} settings")
+        row = QHBoxLayout(self)
+        row.setContentsMargins(14, 0, 16, 0)
+        row.setSpacing(14)
+        self.title = QLabel(title, self)
+        self.title.setObjectName("choiceTitle")
+        self.detail = QLabel("", self)
+        self.detail.setObjectName("choiceWarning" if warning else "choiceStatus")
+        self.detail.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        for label in (self.title, self.detail):
+            label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.switch = TimerSwitch(title, self)
+        row.addWidget(self.title)
+        row.addStretch(1)
+        row.addWidget(self.detail)
+        row.addSpacing(2)
+        row.addWidget(self.switch, 0, Qt.AlignmentFlag.AlignVCenter)
+
+    def set_state(self, enabled, detail=""):
+        # Reflect state without retriggering application actions.
+        with QSignalBlocker(self.switch):
+            self.switch.setChecked(bool(enabled))
+        self.detail.setText(detail)
+        self.switch.setToolTip("Turn off" if enabled else "Turn on")
+        self.setAccessibleDescription(detail)
 
 
 class TimerMenu(QObject):
@@ -99,21 +174,63 @@ class TimerMenu(QObject):
             + (self.ready_text if self.rebirth else "Off")
         )
         if self.home:
-            self.rebirth_button.setText(
-                "Rebirth Alert                 " + ("ON" if self.rebirth else "OFF")
-            )
-            self.mission_button.setText(
-                "World Mission Timer     "
-                + ("ON   " + countdown_text(self.threshold) if self.enabled else "OFF")
-            )
-            self.drop_button.setText(
-                "Droid Drop Timer          " + ("ON" if self.drops.enabled else "OFF")
-            )
+            self.rebirth_button.set_state(self.rebirth)
+            self.mission_button.set_state(self.enabled, countdown_text(self.threshold))
+            self.drop_button.set_state(self.drops.enabled)
 
     def update_watch_status(self):
         if self.home is not None:
             state = self.window._watch_footer_state
-            self.watch_button.setText(f"Droid Watch                  {state}")
+            detail = {
+                "ON (DELAYED)": "Delayed",
+                "ON (STALLED)": "Stalled",
+                "ON (NOT VISIBLE)": "Not visible",
+                "ERROR": "Error",
+            }.get(state, "")
+            self.watch_button.set_state(self.window.droid_alert.active, detail)
+            self.watch_button.setToolTip(state)
+
+    def set_watch_enabled(self, enabled):
+        watch = self.window.droid_alert
+        if not enabled:
+            watch.stop()
+        elif not watch.active:
+            if not watch.saved_target() or not watch.enabled_pairs:
+                # A first-use switch must not pretend monitoring can start.
+                self.update_watch_status()
+                watch.configure(self.home)
+            elif not watch.start_saved():
+                self.update_watch_status()
+                QMessageBox.information(
+                    self.home, "Droid Watch", "The scanner could not start. Try again in a moment."
+                )
+        self.update_watch_status()
+
+    def set_mission_enabled(self, enabled):
+        self.enabled = bool(enabled)
+        self.settings.setValue("worldMission/enabled", self.enabled)
+        self.settings.sync()
+        self.gate = MissionGate()
+        if self.enabled:
+            self.start()
+        else:
+            self.stop()
+        self.status()
+
+    def set_drop_enabled(self, enabled):
+        self.drops.enabled = bool(enabled)
+        self.drops.save()
+        self.status()
+
+    def set_rebirth_enabled(self, enabled):
+        self.rebirth = bool(enabled)
+        self.settings.setValue("rebirth/enabled", self.rebirth)
+        self.settings.sync()
+        if self.rebirth:
+            self.start_ready()
+        else:
+            self.stop_ready()
+        self.status()
 
     def start(self):
         if self.token is not None:
@@ -254,22 +371,17 @@ class TimerMenu(QObject):
     def open(self):
         dlg, layout = panel(self.window, "Timers/Alerts")
         self.home = dlg
-        self.mission_button = QPushButton()
-        self.drop_button = QPushButton()
-        self.rebirth_button = QPushButton()
-        self.watch_button = QPushButton()
-        self.watch_button.setAccessibleName("Droid Watch settings")
-        self.watch_button.clicked.connect(lambda: self.window.droid_alert.configure(dlg))
+        self.watch_button = TimerChoice("Droid Watch", dlg, warning=True)
+        self.mission_button = TimerChoice("World Mission Timer", dlg)
+        self.drop_button = TimerChoice("Droid Drop Timer", dlg)
+        self.rebirth_button = TimerChoice("Rebirth Alert", dlg)
+
+        def edit_watch():
+            self.window.droid_alert.configure(dlg)
+            self.update_watch_status()
+
+        self.watch_button.clicked.connect(edit_watch)
         self.rebirth_button.clicked.connect(self.configure_ready)
-        for button in (
-            self.watch_button,
-            self.mission_button,
-            self.drop_button,
-            self.rebirth_button,
-        ):
-            button.setObjectName("choice")
-            button.setCursor(Qt.CursorShape.PointingHandCursor)
-            layout.addWidget(button)
         self.mission_button.clicked.connect(self.configure_mission)
 
         def edit_drops():
@@ -277,6 +389,14 @@ class TimerMenu(QObject):
             self.status()
 
         self.drop_button.clicked.connect(edit_drops)
+        for button, handler in (
+            (self.watch_button, self.set_watch_enabled),
+            (self.mission_button, self.set_mission_enabled),
+            (self.drop_button, self.set_drop_enabled),
+            (self.rebirth_button, self.set_rebirth_enabled),
+        ):
+            button.switch.toggled.connect(handler)
+            layout.addWidget(button)
         close = QPushButton("Close")
         close.clicked.connect(dlg.accept)
         layout.addWidget(close, 0, Qt.AlignmentFlag.AlignRight)

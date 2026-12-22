@@ -104,7 +104,9 @@ Keep the green globe and digits visible in Fortnite. The reader searches again w
 
 ## Scheduled Drop Timers
 
-Choose **TIMERS/ALERTS** then **Droid Drop Timer** to enable the overlay or change its saved settings.
+Choose **TIMERS/ALERTS** then **Droid Drop Timer** to enable the overlay or change its saved settings. In the Timers/Alerts menu the green/grey switches directly enable or disable each tool; click the rest of a row to open its settings.
+
+Under **1 minute voice reminder**, tick Kyber, Mythic and/or Stellar and choose **Save**. These optional alerts use Courtney’s voice only, with no chime. They follow the saved UTC schedule and timing adjustment, even when Fortnite is out of focus or minimised. Switch Droid Drop Timer off to stop both the overlay and reminders.
 Kyber is scheduled at :15 UTC, Mythic at :55 UTC, and Stellar at :05 and :35 UTC
 each hour. Edit the comma-separated minute marks if the schedule changes.
 The countdowns use your PC's UTC clock and recalculate continuously, including
