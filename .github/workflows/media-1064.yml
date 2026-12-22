@@ -1,0 +1,46 @@
+name: Stage current DroidOps website media
+on:
+  push:
+    branches: [stage-droidops-1064]
+    paths: [.github/workflows/media-1064.yml]
+permissions:
+  contents: write
+jobs:
+  stage:
+    if: github.repository == 'Dava2k7/Droid-Tycoon-DroidOps'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Verify and apply website-only media
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=21c4632cf932befbc2ffcbc0fdd65e942262d625
+          test "$(git rev-parse origin/main)" = "$base"
+          archive="$RUNNER_TEMP/droidops-1064-site-media.zip"
+          cp droidops-1064-site-media.zip "$archive"
+          printf '%s  %s\n' 1e2a7997f9a6934314e9cdf0c4f7a645187163e1c5c511ccbfe026ce93df3df3 "$archive" | sha256sum -c -
+          git switch --detach "$base"
+          git switch -c website/1.0.64-media
+          python - "$archive" <<'PY'
+          import pathlib, sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              names = z.namelist()
+              assert len(names) == len(set(names)) == 18
+              for name in names:
+                  p = pathlib.PurePosixPath(name)
+                  assert not p.is_absolute() and '..' not in p.parts
+                  assert name in ('README.md', 'docs/index.html', 'docs/droid-tycoon-rarity-alerts.html') or (name.startswith('docs/assets/audio/') and p.suffix == '.wav') or (name.startswith('docs/assets/droidops-1.0.64/') and p.suffix == '.png')
+                  path = pathlib.Path(name)
+                  path.parent.mkdir(parents=True, exist_ok=True)
+                  path.write_bytes(z.read(name))
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md docs/index.html docs/droid-tycoon-rarity-alerts.html docs/assets/audio docs/assets/droidops-1.0.64
+          git diff --cached --check
+          git commit -m "Show the current DroidOps interface and playable Courtney alert samples"
+          git push origin HEAD:refs/heads/website/1.0.64-media
