@@ -10,6 +10,8 @@ Danksy's MIT licence applies to the application code. It does not replace the li
 | RapidOCR and included OCR models | RapidOCR / upstream PaddleOCR model notices |
 | ONNX Runtime | Microsoft ONNX Runtime notices |
 | OpenCV | OpenCV and bundled codec/library notices |
+| DXcam and comtypes | MIT; original licence notices included with the Windows wheels |
+| Emma spoken alert recordings | Prerecorded with Kokoro-82M (Apache-2.0); no TTS engine is bundled or required during gameplay |
 | Pillow, NumPy, MSS and other Python dependencies | Their distributed licence files and package metadata |
 | ViGEm client / ViGEmBus | Upstream controller framework terms; the included ViGEmBus 1.22.0 driver is BSD-3-Clause |
 | Droid Credit Symbols font subset | SIL Open Font License 1.1; see the font attribution and licence beside the font |
@@ -28,6 +30,9 @@ Qt is dynamically distributed. The application licence does not limit any rights
 - https://github.com/opencv/opencv
 - https://github.com/nefarius/ViGEmBus
 - https://github.com/yannbouteiller/vgamepad
+- https://github.com/ra1nty/DXcam
+- https://github.com/enthought/comtypes
+- https://huggingface.co/hexgrad/Kokoro-82M
 
 No third-party copyright or attribution notices are transferred to Danksy.
 

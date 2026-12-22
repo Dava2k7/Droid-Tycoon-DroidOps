@@ -2,7 +2,7 @@
 
 DroidOps is my Windows companion app for Droid Tycoon. It brings Droid Watch rarity alerts, Drop Timers, Credit Target, Auto Scrap and the CB-23 mission loop into one desktop window.
 
-**Current version: 1.0.62 · Work In Progress · MIT open source**
+**Current version: 1.0.64 · Work In Progress · MIT open source**
 
 ![Danksy DroidOps 1.0.60 dashboard with the SRB Path/Fusion button and live Droid Watch status](docs/assets/droidops-1.0.60-dashboard.png)
 
@@ -12,7 +12,7 @@ DroidOps is my Windows companion app for Droid Tycoon. It brings Droid Watch rar
 
 ## Download and install
 
-Open this repository's **Releases** section and download **Danksy_DroidOps_1.0.62_Windows_Setup.exe** from the release assets. Run it, follow Setup, and restart Windows if prompted. Then open DroidOps from the desktop or Start menu.
+Open this repository's **Releases** section and download **Danksy_DroidOps_1.0.64_Windows_Setup.exe** from the release assets. Run it, follow Setup, and restart Windows if prompted. Then open DroidOps from the desktop or Start menu.
 
 Setup includes its own Python runtime, application libraries, OCR models, voices, alarms and artwork. It installs the bundled ViGEmBus virtual Xbox controller driver if it is missing. You do not need to install Python, run a BAT file or download dependencies separately to use the installed app.
 
@@ -22,11 +22,12 @@ GitHub's **Source code** downloads are for the source project. Choose the **Wind
 
 ## What it does
 
-- **Droid Watch:** watch a selected Sandcrawler notification area and announce the exact variant and rarity you have ticked.
+- **Droid Watch:** monitor a selected Sandcrawler notification area with quicker screen capture and announce the exact variant and rarity you have ticked in the new Emma voice.
 - **Drop Timers:** watch the scheduled Kyber, Mythic and Stellar countdowns, even when Fortnite is out of focus.
-- **Credit Target:** preview your displayed balance and set a credit goal, with optional PC shutdown.
+- **Credit Target:** preview your displayed balance and set a credit goal, with optional forced PC shutdown and a cancellable 60-second warning.
 - **Auto Scrap:** repeat a selected controller input with saved interval and pulse settings. The Playtime Reward check pauses optional nudges when a claim is available or the timer can't be read.
 - **CB-23 Loop:** run the saved mission sequence, with adjustable camera timing and a separate left-turn test.
+- **SRB Path/Fusion:** browse six cycle paths and the fusion recipe guide in independent windows with fit, zoom and drag-to-pan controls.
 - **Session history:** see the alerts detected since opening the app.
 - **Compact interface:** a fixed window, personalised droid artwork and clear access to the main controls.
 
@@ -97,9 +98,9 @@ Open a feature for the steps. See the [full user guide](docs/USER_GUIDE.md) for 
 <details><summary><strong>Droid Watch</strong></summary>
 
 <ol>
-<li>Open <strong>Droid Watch</strong> and select <strong>Set Notification Window</strong>.</li>
+<li>Open <strong>Timers/Alerts → Droid Watch</strong>, or use <strong>Droid Watch Info</strong> in the footer, and select <strong>Set Notification Window</strong>.</li>
 <li>Select the complete Sandcrawler notification, including the droid name, variant and rarity.</li>
-<li>Tick the combinations you want and select <strong>Start Watching</strong>. Keep the notification area visible.</li>
+<li>Tick the combinations you want and select <strong>Start Watching</strong>. Keep the notification area visible, even when the game is out of focus. The optional voice warning tells you once when the area cannot be seen.</li>
 </ol>
 
 <p><a href="docs/assets/droidops-1.0.57/droid-watch.png">Droid Watch screenshot</a></p>
@@ -110,7 +111,7 @@ Open a feature for the steps. See the [full user guide](docs/USER_GUIDE.md) for 
 
 <ol>
 <li>Open <strong>Droid Watch</strong> and use <strong>Test Alert</strong> to check playback.</li>
-<li>When a selected match appears, DroidOps speaks the name, plays the alarm and repeats the name.</li>
+<li>When a selected match appears, Emma speaks the name, the original alarm plays and Emma repeats the name.</li>
 </ol>
 
 </details>
@@ -163,6 +164,19 @@ Open a feature for the steps. See the [full user guide](docs/USER_GUIDE.md) for 
 <li>Keep the default UTC schedule or change it and adjust the position. The countdowns keep showing when you Alt+Tab or minimise Fortnite.</li>
 </ol>
 </details>
+
+## What's new in 1.0.64
+
+- **Faster Droid Watch:** DXcam captures fresh frames on supported primary displays, with MSS kept as a fallback. Unchanged frames are skipped, recognition can report complete matches earlier, and transient capture errors are retried.
+- **Emma voice:** all 45 variant/rarity recordings, World Mission and Rebirth use a consistent new voice. The original chimes and repeat behaviour are unchanged.
+- **Visibility warning:** when Droid Watch cannot see the notification area, the optional Emma warning plays once until visibility returns. The footer shows **ON (NOT VISIBLE)** instead of Paused.
+- **Alert reliability:** improved duplicate-alert protection and a guard against starting the app twice.
+
+In a controlled capture test on one Windows PC, median frame acquisition fell from about 8.3 ms to 1.9 ms. This measures capture only, not total alert latency or game FPS. Out-of-focus capture works while the watched game area remains visible.
+
+## What's new in 1.0.63
+
+- Credit Target now requests a forced Windows shutdown after its existing cancellable warning. Use **Cancel shutdown** to disarm it without stopping Auto Scrap; save your work before arming because open apps can close without saving.
 
 ## What's new in 1.0.62
 
@@ -221,9 +235,9 @@ Open **Droid Watch**, set the notification window and tick the combinations you 
 |---|---|
 | Default, Gold, Diamond, Rainbow, Beskar, Galactic, Stellar, Kyber, Scourge | Common, Rare, Epic, Legendary, Mythic |
 
-There are 45 selectable combinations. **Stella** is accepted as **Stellar**. Default and Gold need a notification that the game actually displays. An alert speaks the recognised name, plays the original seven-second alarm, then repeats the name once. There are no generic “Possible Mythic” or “Possible Legendary” announcements.
+There are 45 selectable combinations. **Stella** is accepted as **Stellar**. Default and Gold need a notification that the game actually displays. Emma speaks the recognised name, the original seven-second alarm plays, and Emma repeats the name once. There are no generic “Possible Mythic” or “Possible Legendary” announcements.
 
-The game can be out of focus, but its watched area must remain visible. Minimising or covering it pauses screen-based monitoring. Recognition can miss unclear, obscured or very brief text. Additional OCR is experimental and off by default; see [privacy](PRIVACY.md) before enabling it.
+The game can be out of focus, but its watched area must remain visible. DXcam is used on supported primary displays, reverting to MSS on unsupported displays or capture failures. Minimising or covering the game pauses monitoring; with the visibility voice warning enabled, Emma warns once and the footer shows **ON (NOT VISIBLE)** until the area is visible again. Recognition can miss unclear, obscured or very brief text. Additional OCR is experimental and off by default; see [privacy](PRIVACY.md) before enabling it.
 
 ## Controls
 

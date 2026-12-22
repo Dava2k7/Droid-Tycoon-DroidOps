@@ -67,3 +67,26 @@ def test_visual_pair_does_not_borrow_a_later_rarity():
 def test_catalogue_has_45_exact_choices():
     assert len(ALERT_CHOICES) == 45
     assert len(set(ALERT_CHOICES)) == 45
+
+
+def test_fast_pass_requires_exact_pair_and_spawn_context():
+    from droidops.droid_alert import context_verified_pairs
+
+    full = words("kyber", "mythic")
+    exact = matching_droids(full)
+    assert [match.pair for match in context_verified_pairs(exact, full)] == ["Kyber Mythic"]
+    no_context = [full[0], full[2]]
+    assert context_verified_pairs(exact, no_context) == []
+    approx = [Word(full[0].text, full[0].box, True), *full[1:]]
+    assert context_verified_pairs(matching_droids(approx), approx) == []
+
+
+def test_partial_fast_pass_never_realerts_when_full_pass_runs():
+    early = matching_droids(words("kyber", "mythic"))
+    other = matching_droids(words("beskar", "epic", y=100))
+    tracker = DroidTracker()
+    assert tracker.update(other, 1) == other
+    # Quick pass must not retire the other card.
+    assert tracker.update(early, 2, partial=True) == early
+    assert tracker.tracks["Beskar Epic"][0].missing_since is None
+    assert tracker.update(early + other, 2) == []

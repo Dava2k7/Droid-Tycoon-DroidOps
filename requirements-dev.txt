@@ -7,3 +7,5 @@ mss==10.2.0
 Pillow==13.0.0
 numpy>=2,<3
 vgamepad==0.2.0; sys_platform == "win32"
+dxcam==0.3.0; sys_platform == "win32"
+comtypes==1.5.0; sys_platform == "win32"

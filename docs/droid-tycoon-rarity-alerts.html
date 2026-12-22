@@ -10,19 +10,21 @@
 </style></head><body><main>
 <header class="hero"><div class="eyebrow">Danksy DroidOps · Windows setup guide</div><h1>Droid Tycoon rarity alerts on PC</h1>
 <p class="lead">Droid Watch reads the visible Sandcrawler notification and plays an alert only for the rarities and variants you choose. Here’s how to set up the watch area and check that you can hear it.</p>
-<p><a href="https://dava2k7.github.io/Droid-Tycoon-DroidOps/">DroidOps project page</a> · <a href="https://github.com/Dava2k7/Droid-Tycoon-DroidOps/releases/tag/v1.0.54">v1.0.54 release notes</a></p></header>
+<p><a href="https://dava2k7.github.io/Droid-Tycoon-DroidOps/">DroidOps project page</a> · <a href="https://github.com/Dava2k7/Droid-Tycoon-DroidOps/releases/latest">Latest Windows release</a></p></header>
 <section aria-labelledby="before"><h2 id="before">Before you start</h2>
-<p>This guide covers Droid Watch in the v1.0.54 Windows test release. Get the installer only from the project’s GitHub release. It’s unsigned; compare its SHA-256 checksum with the one listed beside the installer, and don’t turn off Windows security.</p>
+<p>This guide covers the current Droid Watch alerts and visibility warning in DroidOps 1.0.64. Get the installer only from the project’s GitHub release. It’s unsigned; compare its SHA-256 checksum with the one listed beside the installer, and don’t turn off Windows security.</p>
 <div class="note"><p>The installer also bundles a virtual controller driver, and this release includes optional gameplay automation. This guide covers alerts only. <a href="https://legal.epicgames.com/epicgames/tos?eulaKey=epicgames_tos_EU">Epic’s terms</a> prohibit bot software that automates gameplay; leave those features off.</p></div>
 </section>
 <section aria-labelledby="setup" class="grid"><div><h2 id="setup">Set up Droid Watch</h2><ol>
-<li>Open <strong>Droid Watch</strong> and choose <strong>Set Notification Window</strong>.</li>
+<li>Open <strong>Timers/Alerts → Droid Watch</strong>, or click <strong>Droid Watch Info</strong> in the footer, and choose <strong>Set Notification Window</strong>.</li>
 <li>Switch to Fortnite before the four-second countdown ends. Select a tight rectangle around the whole Sandcrawler notification, including the droid name, variant and rarity.</li>
 <li>Tick the exact variant and rarity combinations you want to hear.</li>
 <li>Choose <strong>Test Alert</strong> to check the sound, then select <strong>Start Watching</strong>. Use the same Droid Watch window to stop it.</li>
+<li>Emma speaks the matching droid’s variant and rarity, the original chime plays, and the name repeats. The optional voice warning tells you once when Droid Watch cannot see the notification area.</li>
 </ol></div><figure><img src="images/droid-watch.png" alt="Droid Watch settings showing the notification area controls and the variant and rarity filters"><figcaption>Actual Droid Watch interface, captured from the app. Windows fonts and borders may look slightly different.</figcaption></figure></section>
 <section aria-labelledby="fix"><h2 id="fix">If an alert doesn’t fire</h2><dl>
-<dt>Fortnite is minimised or covered.</dt><dd>Keep the watched area visible. The app can’t recognise a notification it can’t see.</dd>
+<dt>Fortnite is minimised or covered.</dt><dd>Keep the watched area visible. The app can’t recognise a notification it can’t see. The footer shows <strong>ON (NOT VISIBLE)</strong>. With the visibility warning enabled, Emma speaks once until you restore visibility. Fortnite can be out of focus while the area remains visible.</dd>
+<dt>What does the new capture method do?</dt><dd>DXcam captures fresh frames on supported primary displays, with MSS fallback elsewhere or if capture fails. Unchanged frames are skipped. This does not bypass obscured or minimised-window limitations.</dd>
 <dt>The notification is visible, but there’s no alert.</dt><dd>Redo the crop so both the rarity and variant fit, and check that the exact combination is ticked. An incomplete label won’t trigger a generic alert.</dd>
 <dt>The watch status says Delayed.</dt><dd>Try a smaller crop around the notification, without cutting off its labels.</dd>
 <dt>The whole PC restarts.</dt><dd>Leave Droid Watch off and check the project’s <a href="https://github.com/Dava2k7/Droid-Tycoon-DroidOps/blob/main/docs/RESTART_DIAGNOSTICS.md">restart diagnostics</a>.</dd></dl></section>

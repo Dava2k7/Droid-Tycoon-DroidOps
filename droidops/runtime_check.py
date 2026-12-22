@@ -58,6 +58,7 @@ def run_self_check(report_path=None, *, desktop=True):
             "tessdata/eng.traineddata",
             "droid_alerts/kyber_mythic.wav",
             "droid_alerts/scourge_legendary.wav",
+            "watch_area_unseen.wav",
         ]
         absent = [name for name in mandatory if not (root / name).is_file()]
         if absent:
@@ -71,6 +72,8 @@ def run_self_check(report_path=None, *, desktop=True):
             "tesserocr",
             "PIL.Image",
             "mss",
+            "dxcam",
+            "comtypes",
             "psutil",
             "PySide6.QtWidgets",
             "vgamepad",
@@ -186,11 +189,13 @@ def run_self_check(report_path=None, *, desktop=True):
             qt.processEvents()
             if window.windowTitle() != "Droid Tycoon DroidOps":
                 raise RuntimeError("Unexpected application title")
-            if not window.watch_btn or "DROID WATCH" not in window.watch_btn.text():
-                raise RuntimeError("Watch Droid control failed to initialise")
+            if not window.watch_status_info_text_btn or not window.drop_btn or not window.srb_btn:
+                raise RuntimeError(
+                    "Droid Watch, Timers/Alerts or SRB Path/Fusion control failed to initialise"
+                )
             if not window.cb23_btn or not window.start_btn or not window.credit_btn:
                 raise RuntimeError("CB-23, Auto Scrap or Credit Target controls unavailable")
-            return "DroidOps GUI and all four primary controls initialised"
+            return "DroidOps GUI and primary controls initialised"
         finally:
             window.close()
             qt.processEvents()

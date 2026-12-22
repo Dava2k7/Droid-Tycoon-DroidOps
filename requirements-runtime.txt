@@ -7,3 +7,5 @@ rapidocr==3.10.0
 onnxruntime==1.32.0
 opencv-python-headless==4.13.0.92
 psutil==7.2.2
+dxcam==0.3.0; sys_platform == "win32"
+comtypes==1.5.0; sys_platform == "win32"

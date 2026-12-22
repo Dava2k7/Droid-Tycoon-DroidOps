@@ -49,11 +49,13 @@ for finer control.
 4. Tick each exact variant/rarity combination you want announced.
 5. Press **Start Watching**. Use the same dialog to stop it.
 
-The saved rectangle follows the game window. The watched area must remain visible, even when using another application. Minimise or cover Fortnite and screen-based monitoring pauses. It cannot detect a notification that the game never shows.
+The saved rectangle follows the game window. DXcam captures fresh frames on supported primary displays, with MSS fallback elsewhere or when capture fails. Unchanged frames are skipped. The watched area must remain visible, even when using another application. Minimise or cover Fortnite and screen-based monitoring pauses. It cannot detect a notification that the game never shows.
+
+The optional **Voice warning when the notification area is not visible** tells you “Droid Watch can’t see the notification area” once per obscured period, and re-arms when the watched area becomes visible again. The footer shows **ON (NOT VISIBLE)** during the interruption.
 
 All five rarities are selectable across Default, Gold, Diamond, Rainbow, Beskar, Galactic, Stellar, Kyber and Scourge. Stella is accepted as Stellar. Default and Gold require a visible game notification. An alert needs both a recognised variant and rarity that you have selected. Unknown or incomplete labels do not trigger generic rarity warnings.
 
-The named recording speaks, plays the existing seven-second alarm, then repeats the name. **Test Alert** checks playback. **History** shows this launch's detected alerts and clears when the app closes.
+Emma speaks the named recording, the existing seven-second alarm plays, then Emma repeats the name. World Mission and Rebirth also use Emma, with their existing chimes unchanged. **Test Alert** checks playback. **History** shows this launch's detected alerts and clears when the app closes.
 
 Keep the watched area small. Optional evidence screenshots and additional OCR are off by default for new settings. The extra OCR engine uses more memory and its third-party runtime may contact Microsoft. Read [privacy](../PRIVACY.md) before enabling it.
 
@@ -76,7 +78,7 @@ The main window stays at **1080 × 780**. Drag its header to move it. Maximise a
 | On | Monitoring is running |
 | Delayed | Recognition is behind the captured frames; try a smaller crop |
 | Stalled | The scanner has stopped reporting progress |
-| Paused | The selected game area is hidden or unavailable |
+| On (not visible) | The selected game area is hidden or unavailable; the optional warning speaks once |
 | Error | Read the full error and use Copy error when reporting it |
 
 Settings are stored per Windows user. Local files are under `%LOCALAPPDATA%\DroidTycoonAutoClicker`; these include rotating logs, learned labels and optional evidence screenshots. Nothing in the app uploads captured frames or session history.
@@ -88,7 +90,7 @@ Please include the app version, Windows version, what you clicked and the exact 
 If the whole PC turns off or restarts, leave Droid Watch off and follow [restart checks](RESTART_DIAGNOSTICS.md). The cause of the reported restart has not been established. No release check guarantees compatibility with every PC.
 ## Rebirth Alert
 
-Choose **TIMERS/ALERTS** then **Rebirth Alert**. Use **Test voice** to hear the World Mission chime followed by “Your base is ready to rebirth.” Tick the box and save to enable monitoring. The setting is off by default and remembered across launches.
+Choose **TIMERS/ALERTS** then **Rebirth Alert**. Use **Test voice** to hear the World Mission chime and Emma say “Your base is ready to rebirth.” Tick the box and save to enable monitoring. The setting is off by default and remembered across launches.
 
 Keep the green READY! lettering visible near the bottom centre of Fortnite. The spinning arrows are ignored. DroidOps alerts once when it sees the lettering and once more after 60 seconds if still visible. A missed reminder is skipped. Three seconds of clear, visible game area without the lettering allow a fresh alert when it returns. A covered or minimised window alone does not reset it.
 
@@ -96,7 +98,7 @@ Voice alerts, audio previews and the Credit Target warning tone take turns. The 
 
 ## World Mission Timer
 
-Open **TIMERS/ALERTS** or the timer status beside Droid Watch. Choose **World Mission Timer**, select **Speak once per mission countdown**, set minutes and seconds remaining and choose **Save**. The default is off with one minute selected. **Test voice** plays the spoken alert and the dedicated rising chime. **Back** discards edits. Both timer choices return to Timers/Alerts.
+Open **TIMERS/ALERTS** or the timer status beside Droid Watch. Choose **World Mission Timer**, select **Speak once per mission countdown**, set minutes and seconds remaining and choose **Save**. The default is off with one minute selected. **Test voice** plays Emma’s spoken alert and the original dedicated rising chime. **Back** discards edits. Both timer choices return to Timers/Alerts.
 
 Keep the green globe and digits visible in Fortnite. The reader searches again when the timer moves. A confirmed downward tick at or below the selected time plays the alert, including if you enable it late. An obscured or unreadable clock may delay or prevent an alert. Select a few seconds or more if the game skips 00:00. The footer shows enabled timers. Hover for the last reading or search status.
 
