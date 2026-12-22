@@ -1,0 +1,61 @@
+name: Attach verified DroidOps 1.0.64 installer
+on:
+  push:
+    branches: [stage-droidops-1064]
+    paths: [.github/workflows/attach-1064.yml]
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: attach-droidops-1064
+jobs:
+  release:
+    if: github.repository == 'Dava2k7/Droid-Tycoon-DroidOps'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: Dava2k7/Droid-Tycoon-DroidOps
+    steps:
+      - name: Verify full installer and publish verified release
+        shell: bash
+        run: |
+          set -euo pipefail
+          target=21c4632cf932befbc2ffcbc0fdd65e942262d625
+          run=51057478254
+          artifact=17547730620
+          setup=Danksy_DroidOps_1.0.64_Windows_Setup.exe
+          test "$(gh api "repos/$GH_REPO/actions/runs/$run" --jq .conclusion)" = success
+          test "$(gh api "repos/$GH_REPO/actions/runs/$run" --jq .head_sha)" = 9ef0557447173b04fd43942e20ffa8175e0d28e0
+          test "$(gh api "repos/$GH_REPO/git/commits/$target" --jq .tree.sha)" = 3c9d4059df68ad18c2e5d9f792c613bcdbaa2b3f
+          test "$(gh api "repos/$GH_REPO/branches/main" --jq .commit.sha)" = "$target"
+          gh api "repos/$GH_REPO/actions/artifacts/$artifact/zip" > package.zip
+          printf '%s  package.zip\n' b0d5de32aa89a17c9260171a5634d5c3f76b85721e5728b183f46fcba6a10364 | sha256sum -c -
+          unzip -j package.zip "$setup" SHA256SUMS.txt RELEASE_NOTES.md -d verified
+          cd verified
+          test "$(awk '{print $2}' SHA256SUMS.txt)" = "$setup"
+          sha256sum -c SHA256SUMS.txt
+          if gh release view v1.0.64 >/dev/null 2>&1; then
+            echo 'A v1.0.64 release already exists; leaving it unchanged.'
+            exit 1
+          fi
+          gh release create v1.0.64 "$setup" SHA256SUMS.txt --target "$target" --title 'Danksy DroidOps 1.0.64' --notes-file RELEASE_NOTES.md --draft
+          id=$(gh api "repos/$GH_REPO/releases?per_page=100" --jq '.[] | select(.tag_name == "v1.0.64" and .draft == true) | .id')
+          test -n "$id"
+          gh api "repos/$GH_REPO/releases/$id" > release.json
+          python - "$setup" <<'PY'
+          import hashlib, json, pathlib, sys
+          doc = json.load(open("release.json"))
+          assert doc["draft"] and doc["tag_name"] == "v1.0.64"
+          assert doc["target_commitish"] == "21c4632cf932befbc2ffcbc0fdd65e942262d625"
+          assets = {a["name"]: a for a in doc["assets"]}
+          assert set(assets) == {sys.argv[1], "SHA256SUMS.txt"}
+          for name, asset in assets.items():
+              path = pathlib.Path(name)
+              assert asset["size"] == path.stat().st_size, name
+              digest = hashlib.file_digest(path.open("rb"), "sha256").hexdigest()
+              assert asset["digest"] == "sha256:" + digest, name
+              print(name, digest, "verified")
+          PY
+          gh release edit v1.0.64 --draft=false --latest
+          gh release view v1.0.64 --json isDraft,tagName,assets,targetCommitish
