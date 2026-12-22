@@ -45,7 +45,7 @@ DroidOps 1.0.64 actual Qt interface, rendered in an isolated test environment wi
 
 ### Timers/Alerts
 
-Choose which timer or alert to configure.
+Open Droid Watch, Droid Drop Timer, World Mission Timer or Rebirth Alert from the current menu.
 
 ![DroidOps 1.0.64: Timers/Alerts](docs/assets/droidops-1.0.64/timers-alerts.png)
 
@@ -118,7 +118,7 @@ Open a feature for the steps. See the [full user guide](docs/USER_GUIDE.md) for 
 <details><summary><strong>Voice alerts</strong></summary>
 
 <ol>
-<li>Open <strong>Droid Watch</strong> and use <strong>Test Alert</strong> to check playback.</li>
+<li>Open <strong>Timers/Alerts → Droid Watch</strong> and use <strong>Test Alert</strong> to check playback.</li>
 <li>When a selected match appears, Courtney speaks the name, the original alarm plays and Courtney repeats the name.</li>
 </ol>
 
@@ -237,7 +237,7 @@ Drop Timers adds an optional click-through countdown strip for Kyber, Mythic and
 
 ![Droid Watch variant and rarity settings](docs/assets/droidops-1.0.64/droid-watch.png)
 
-Open **Droid Watch**, set the notification window and tick the combinations you want. Keep the complete notification visible, including the variant and rarity beside the droid name. The saved selection follows the Fortnite window.
+Open **Timers/Alerts → Droid Watch**, or use **Droid Watch Info** in the footer, set the notification window and tick the combinations you want. Keep the complete notification visible, including the variant and rarity beside the droid name. The saved selection follows the Fortnite window.
 
 | Variants | Rarities |
 |---|---|
@@ -252,7 +252,9 @@ The game can be out of focus, but its watched area must remain visible. DXcam is
 | Control | Action |
 |---|---|
 | Connect | Create the virtual Xbox controller |
-| Droid Watch | Open the notification area and alert settings |
+| Timers/Alerts | Open Droid Watch, Droid Drop Timer, World Mission Timer and Rebirth Alert |
+| Droid Watch Info | Show live watch status and open watch settings |
+| SRB Path/Fusion | Open the six cycle paths and Fusion Recipe Guide |
 | Auto Scrap | Start repeated controller input |
 | CB-23 Loop | Open mission settings and calibration |
 | Test Input | Send one pulse using the selected input |
