@@ -42,6 +42,7 @@ jobs:
           test "$(python -c 'from droidops import __version__; print(__version__)')" = 1.0.64
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          sed -i '279s/[[:blank:]]*$//' docs/index.html
           git add droidops tests docs packaging README.md CHANGELOG.md THIRD_PARTY_NOTICES.md requirements-dev.txt requirements-runtime.txt requirements-windows-lock.txt
           git diff --cached --check
           git commit -m "Release DroidOps 1.0.64 with faster capture and Emma alerts"
