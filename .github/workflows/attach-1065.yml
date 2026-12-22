@@ -35,11 +35,7 @@ jobs:
           cd verified
           test "$(awk '{print $2}' SHA256SUMS.txt)" = "$setup"
           sha256sum -c SHA256SUMS.txt
-          if gh release view v1.0.65 >/dev/null 2>&1; then
-            echo 'A v1.0.65 release already exists; leaving it unchanged.'
-            exit 1
-          fi
-          gh release create v1.0.65 "$setup" SHA256SUMS.txt --target "$target" --title 'Danksy DroidOps 1.0.65' --notes '' --draft
+          # Resume the existing draft; do not create or replace a release.
           id=$(gh api "repos/$GH_REPO/releases?per_page=100" --jq '.[] | select(.tag_name == "v1.0.65" and .draft == true) | .id')
           test -n "$id"
           gh api "repos/$GH_REPO/releases/$id" > release.json
@@ -48,7 +44,7 @@ jobs:
           doc = json.load(open("release.json"))
           assert doc["draft"] and doc["tag_name"] == "v1.0.65"
           assert doc["target_commitish"] == "63de6874e6dbcb4470baf8f39191bf6edc0974e0"
-          assert not doc.get("body", "").strip()
+          assert not (doc.get("body") or "").strip()
           assets = {a["name"]: a for a in doc["assets"]}
           assert set(assets) == {sys.argv[1], "SHA256SUMS.txt"}
           for name, asset in assets.items():
