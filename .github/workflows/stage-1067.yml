@@ -1,0 +1,199 @@
+name: Verified DroidOps 1.0.67 release
+on:
+  push:
+    branches: [stage-droidops-1067]
+    paths: [.github/workflows/stage-1067.yml]
+permissions:
+  contents: read
+concurrency:
+  group: droidops-release-1067
+  cancel-in-progress: false
+jobs:
+  stage:
+    if: github.repository == 'Dava2k7/Droid-Tycoon-DroidOps'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    outputs:
+      commit: ${{ steps.apply.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Apply verified release overlay
+        id: apply
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=dc4c6e2d54c582c28810fb9c24868b63a3c22e83
+          test "$(git rev-parse origin/main)" = "$base"
+          archive1="$RUNNER_TEMP/droidops-1067-overlay-1.zip"
+          archive2="$RUNNER_TEMP/droidops-1067-overlay-2.zip"
+          cp droidops-1067-overlay-1.zip "$archive1"
+          cp droidops-1067-overlay-2.zip "$archive2"
+          printf '%s  %s\n' 5c27c328c75b158d323aa92cf078b6e660d4421b3792066f7cd44ca7c538bbbc "$archive1" | sha256sum -c -
+          printf '%s  %s\n' 67144e44c552c6a923d8c74e886e9d335023cb3bf39932265b78471358f387b0 "$archive2" | sha256sum -c -
+          git switch --detach "$base"
+          python - "$archive1" "$archive2" <<'PYCODE'
+          import pathlib, sys, zipfile
+          allowed = {'droidops/droid_alert.py', 'droidops/assets/droid_alerts/rainbow_mythic.wav', 'droidops/assets/droid_alerts/kyber_mythic.wav', 'droidops/assets/droid_alerts/kyber_common.wav', 'droidops/assets/droid_alerts/gold_mythic.wav', 'droidops/assets/droid_alerts/default_common.wav', 'docs/assets/droidops-1.0.67/droid-watch.png', 'droidops/assets/droid_alerts/diamond_rare.wav', 'droidops/assets/droid_alerts/galactic_mythic.wav', 'droidops/assets/droid_alerts/diamond_common.wav', 'droidops/assets/droid_alerts/scourge_epic.wav', 'droidops/assets/droid_alerts/rainbow_legendary.wav', 'droidops/assets/droid_alerts/diamond_legendary.wav', 'droidops/assets/droid_alerts/stellar_common.wav', 'droidops/assets/droid_alerts/beskar_legendary.wav', 'tests/test_taskbar_identity.py', 'droidops/assets/droid_alerts/gold_common.wav', 'droidops/assets/droid_alerts/rainbow_epic.wav', 'droidops/assets/droid_alerts/beskar_epic.wav', 'droidops/assets/droid_alerts/default_mythic.wav', 'tests/test_detection.py', 'droidops/assets/droid_alerts/galactic_legendary.wav', 'droidops/assets/droid_alerts/stellar_mythic.wav', 'droidops/assets/droid_alerts/default_rare.wav', 'droidops/assets/droid_alerts/gold_epic.wav', 'docs/RELEASE_NOTES_1.0.67.md', 'droidops/assets/droid_alerts/default_epic.wav', 'droidops/assets/droid_alerts/scourge_rare.wav', 'tests/test_resources.py', 'CHANGELOG.md', 'droidops/assets/droid_alerts/scourge_common.wav', 'droidops/assets/droid_alerts/beskar_mythic.wav', 'docs/index.html', 'droidops/app.py', 'droidops/assets/droid_alerts/diamond_epic.wav', 'droidops/assets/droid_alerts/galactic_rare.wav', 'droidops/assets/droid_alerts/rainbow_common.wav', 'droidops/assets/droid_alerts/stellar_legendary.wav', 'droidops/assets/droid_alerts/galactic_epic.wav', 'droidops/assets/droid_alerts/beskar_common.wav', 'droidops/assets/droid_alerts/default_legendary.wav', 'droidops/assets/droid_alerts/kyber_legendary.wav', 'docs/assets/audio/kyber-mythic.wav', 'droidops/assets/droid_alerts/gold_legendary.wav', 'droidops/assets/droid_alerts/beskar_rare.wav', 'droidops/assets/droid_alerts/kyber_epic.wav', 'droidops/__init__.py', 'droidops/assets/droid_alerts/diamond_mythic.wav', 'docs/USER_GUIDE.md', 'droidops/assets/droid_alerts/kyber_rare.wav', 'droidops/assets/droid_alerts/scourge_mythic.wav', 'droidops/assets/droid_alerts/scourge_legendary.wav', 'droidops/assets/droid_alerts/stellar_rare.wav', 'droidops/assets/droid_alerts/rainbow_rare.wav', 'droidops/assets/droid_alerts/gold_rare.wav', 'docs/assets/audio/diamond-rare.wav', 'droidops/assets/droid_alerts/galactic_common.wav', 'droidops/assets/droid_alerts/stellar_epic.wav', 'README.md'}
+          seen = set()
+          for archive in sys.argv[1:]:
+              with zipfile.ZipFile(archive) as z:
+                  for name in z.namelist():
+                      assert name in allowed and name not in seen, name
+                      path = pathlib.Path(name)
+                      path.parent.mkdir(parents=True, exist_ok=True)
+                      path.write_bytes(z.read(name))
+                      seen.add(name)
+          assert seen == allowed
+          PYCODE
+          test "$(python -c 'from droidops import __version__; print(__version__)')" = 1.0.67
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add droidops tests docs README.md CHANGELOG.md
+          git diff --cached --check
+          git commit -m "Release DroidOps 1.0.67"
+          git push origin HEAD:refs/heads/release/1.0.67
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+  compatibility:
+    needs: stage
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      VGAMEPAD_SKIP_VIGEMBUS_INSTALL: "true"
+      DROIDOPS_HEALTH_CHECK: "1"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ needs.stage.outputs.commit }}
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          architecture: x64
+      - name: Install test dependencies
+        run: python -m pip install -r requirements-windows-lock.txt -r requirements-dev.txt
+      - name: Run behavioural tests and native OCR soak
+        run: |
+          python -m pytest -q
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python scripts/Soak-Scanner.py --seconds 30
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Check source formatting
+        run: |
+          python -m ruff check droidops scripts tests
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m ruff format --check droidops scripts tests launch.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Check diagnostic collector PowerShell syntax
+        shell: powershell
+        run: |
+          $tokens = $null
+          $parseErrors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path scripts/Collect-Diagnostics.ps1), [ref]$tokens, [ref]$parseErrors) | Out-Null
+          if ($parseErrors.Count) { $parseErrors | Format-List; exit 1 }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: compatibility-${{ matrix.os }}
+          path: artifacts/*.json
+          if-no-files-found: ignore
+  build:
+    needs: [stage, compatibility]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ needs.stage.outputs.commit }}
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install installer tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes nsis p7zip-full
+      - name: Download and check pinned Windows inputs
+        run: python scripts/Fetch-Windows-Bundle.py --output bundle-inputs
+      - name: Assemble the offline Windows application
+        run: >-
+          python scripts/Assemble-Windows-Bundle.py
+          --wheels bundle-inputs/wheels
+          --resolution packaging/windows-bundle-lock.json
+          --runtime bundle-inputs/python-runtime.nupkg
+          --vgamepad bundle-inputs/vgamepad.tar.gz
+          --output offline-payload
+      - name: Compile and check Setup
+        shell: bash
+        run: |
+          mkdir -p release
+          version=$(python -c 'from droidops import __version__; print(__version__)')
+          setup="Danksy_DroidOps_${version}_Windows_Setup.exe"
+          python scripts/Build-Offline-Setup.py --payload offline-payload --compiler /usr/bin/makensis --output "release/$setup"
+          7z t "release/$setup"
+          (cd release && sha256sum "$setup" > SHA256SUMS.txt)
+          cp "docs/RELEASE_NOTES_${version}.md" release/RELEASE_NOTES.md
+      - name: Upload release packages
+        uses: actions/upload-artifact@v7
+        with:
+          name: Danksy-DroidOps-Windows
+          path: release/*
+          compression-level: 0
+          if-no-files-found: error
+
+  publish:
+    needs: [stage, compatibility, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: Dava2k7/Droid-Tycoon-DroidOps
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          ref: ${{ needs.stage.outputs.commit }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: Danksy-DroidOps-Windows
+          path: verified
+      - name: Verify installer, publish source and create new release
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ needs.stage.outputs.commit }}"
+          test "$(git rev-parse origin/main)" = "dc4c6e2d54c582c28810fb9c24868b63a3c22e83"
+          setup=Danksy_DroidOps_1.0.67_Windows_Setup.exe
+          test "$(awk '{print $2}' verified/SHA256SUMS.txt)" = "$setup"
+          (cd verified && sha256sum -c SHA256SUMS.txt)
+          cmp verified/RELEASE_NOTES.md docs/RELEASE_NOTES_1.0.67.md
+          if gh release view v1.0.67 >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite." >&2
+            exit 1
+          fi
+          git push origin HEAD:refs/heads/main
+          gh release create v1.0.67 "verified/$setup" verified/SHA256SUMS.txt --target "$(git rev-parse HEAD)" --title "DroidOps 1.0.67" --notes-file docs/RELEASE_NOTES_1.0.67.md --latest --draft
+          gh release view v1.0.67 --json isDraft,assets > release.json
+          python - <<'PYCODE'
+          import json, hashlib, pathlib
+          info=json.load(open('release.json'))
+          assert info['isDraft']
+          expected={'Danksy_DroidOps_1.0.67_Windows_Setup.exe', 'SHA256SUMS.txt'}
+          assert {a['name'] for a in info['assets']} == expected
+          for asset in info['assets']:
+              path=pathlib.Path('verified')/asset['name']
+              assert path.stat().st_size == asset['size'], asset
+              digest=hashlib.file_digest(path.open('rb'),'sha256').hexdigest()
+              # GitHub exposes release asset digests via REST, not all gh versions via GraphQL.
+              print(asset['name'], digest)
+          PYCODE
+          gh release edit v1.0.67 --draft=false --latest
+          gh release view v1.0.67 --json isDraft,tagName,assets,url
