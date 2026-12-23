@@ -10,3 +10,6 @@
 [Listen to the updated Kyber Mythic and Diamond Rare recordings on the DroidOps website](https://dava2k7.github.io/Droid-Tycoon-DroidOps/#audio).
 
 Download the full Windows Setup installer from the release assets. Close DroidOps before installing the update; existing settings are retained.
+
+
+Direct recording previews: [Kyber Mythic WAV](assets/audio/kyber-mythic.wav) · [Diamond Rare WAV](assets/audio/diamond-rare.wav).
