@@ -1,5 +1,7 @@
 # Droid Tycoon - DroidOps by Danksy
 
+**Your No. 1 Droid Companion App for PC**
+
 DroidOps is my Windows companion app for Droid Tycoon. It brings Droid Watch rarity alerts, Drop Timers, Credit Target, Auto Scrap and the CB-23 mission loop into one desktop window.
 
 **Current version: 1.0.67 · Work In Progress · MIT open source**
