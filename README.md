@@ -10,7 +10,7 @@ DroidOps is my Windows companion app for Droid Tycoon. It brings Droid Watch rar
 
 [See the individual feature windows](#screenshots)
 
-[Watch the 1.0.67 Droid Watch and drop reminders walkthrough](https://dava2k7.github.io/Droid-Tycoon-DroidOps/#video) · [SRB Path/Fusion walkthrough](https://dava2k7.github.io/Droid-Tycoon-DroidOps/assets/droidops-1.0.60-walkthrough.mp4)
+[Watch the 1.0.67 Droid Watch and drop reminders walkthrough on YouTube](https://youtu.be/vO8CQJTOaOc) · [Watch on the website](https://dava2k7.github.io/Droid-Tycoon-DroidOps/#video) · [SRB Path/Fusion walkthrough](https://dava2k7.github.io/Droid-Tycoon-DroidOps/assets/droidops-1.0.60-walkthrough.mp4)
 
 [![Buy me a pint via PayPal](docs/buy-me-a-pint.svg)](https://paypal.me/Movbuster)
 
