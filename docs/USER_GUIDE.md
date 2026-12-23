@@ -55,7 +55,7 @@ The optional **Voice warning when the notification area is not visible** tells y
 
 All five rarities are selectable across Default, Gold, Diamond, Rainbow, Beskar, Galactic, Stellar, Kyber and Scourge. Stella is accepted as Stellar. Default and Gold require a visible game notification. An alert needs both a recognised variant and rarity that you have selected. Unknown or incomplete labels do not trigger generic rarity warnings.
 
-Emma speaks the named recording, the existing seven-second alarm plays, then Emma repeats the name. World Mission and Rebirth also use Emma, with their existing chimes unchanged. **Test Alert** checks playback. **History** shows this launch's detected alerts and clears when the app closes.
+Courtney announces the detected droid, plays the original chime for four seconds, repeats the full announcement, plays a final four-second chime and stops. World Mission and Rebirth also use Courtney, with their existing chimes unchanged. **Test Alert** checks playback. **History** shows this launch's detected alerts and clears when the app closes.
 
 Keep the watched area small. Optional evidence screenshots and additional OCR are off by default for new settings. The extra OCR engine uses more memory and its third-party runtime may contact Microsoft. Read [privacy](../PRIVACY.md) before enabling it.
 
@@ -90,7 +90,7 @@ Please include the app version, Windows version, what you clicked and the exact 
 If the whole PC turns off or restarts, leave Droid Watch off and follow [restart checks](RESTART_DIAGNOSTICS.md). The cause of the reported restart has not been established. No release check guarantees compatibility with every PC.
 ## Rebirth Alert
 
-Choose **TIMERS/ALERTS** then **Rebirth Alert**. Use **Test voice** to hear the World Mission chime and Emma say “Your base is ready to rebirth.” Tick the box and save to enable monitoring. The setting is off by default and remembered across launches.
+Choose **TIMERS/ALERTS** then **Rebirth Alert**. Use **Test voice** to hear the World Mission chime and Courtney say “Your base is ready to rebirth.” Tick the box and save to enable monitoring. The setting is off by default and remembered across launches.
 
 Keep the green READY! lettering visible near the bottom centre of Fortnite. The spinning arrows are ignored. DroidOps alerts once when it sees the lettering and once more after 60 seconds if still visible. A missed reminder is skipped. Three seconds of clear, visible game area without the lettering allow a fresh alert when it returns. A covered or minimised window alone does not reset it.
 
@@ -98,7 +98,7 @@ Voice alerts, audio previews and the Credit Target warning tone take turns. The 
 
 ## World Mission Timer
 
-Open **TIMERS/ALERTS** or the timer status beside Droid Watch. Choose **World Mission Timer**, select **Speak once per mission countdown**, set minutes and seconds remaining and choose **Save**. The default is off with one minute selected. **Test voice** plays Emma’s spoken alert and the original dedicated rising chime. **Back** discards edits. Both timer choices return to Timers/Alerts.
+Open **TIMERS/ALERTS** or the timer status beside Droid Watch. Choose **World Mission Timer**, select **Speak once per mission countdown**, set minutes and seconds remaining and choose **Save**. The default is off with one minute selected. **Test voice** plays Courtney’s spoken alert and the original dedicated rising chime. **Back** discards edits. Both timer choices return to Timers/Alerts.
 
 Keep the green globe and digits visible in Fortnite. The reader searches again when the timer moves. A confirmed downward tick at or below the selected time plays the alert, including if you enable it late. An obscured or unreadable clock may delay or prevent an alert. Select a few seconds or more if the game skips 00:00. The footer shows enabled timers. Hover for the last reading or search status.
 

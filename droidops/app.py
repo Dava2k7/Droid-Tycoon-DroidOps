@@ -2790,6 +2790,12 @@ class Clicker(QMainWindow):
                 self.start_cb23(settings, test_requested, game_window)
 
     def closeEvent(self, event):
+        hwnd = getattr(self, "_taskbar_property_hwnd", None)
+        if hwnd is not None:
+            try:
+                window_taskbar_properties(hwnd, [(5, None), (4, None), (3, None), (2, None)])
+            except Exception as exc:
+                self._gui_lag_log.warning("Taskbar identity cleanup failed: %s", exc)
         close_references(self)
         self.timer_menu.close()
         self.drop_timers.close()
@@ -2811,6 +2817,107 @@ class Clicker(QMainWindow):
         except Exception:
             pass
         event.accept()
+
+
+def window_taskbar_properties(hwnd, values):
+    """Associate the main HWND with the installed launcher, not runtime/pythonw."""
+    from ctypes import wintypes
+    from uuid import UUID
+
+    class Guid(ctypes.Structure):
+        _fields_ = [("raw", ctypes.c_ubyte * 16)]
+
+    class PropertyKey(ctypes.Structure):
+        _fields_ = [("fmtid", Guid), ("pid", wintypes.DWORD)]
+
+    class Value(ctypes.Union):
+        _fields_ = [
+            ("pwszVal", ctypes.c_wchar_p),
+            ("space", ctypes.c_ubyte * 16),
+            ("align", ctypes.c_uint64),
+        ]
+
+    class PropVariant(ctypes.Structure):
+        _fields_ = [
+            ("vt", ctypes.c_ushort),
+            ("reserved1", ctypes.c_ushort),
+            ("reserved2", ctypes.c_ushort),
+            ("reserved3", ctypes.c_ushort),
+            ("value", Value),
+        ]
+
+    assert ctypes.sizeof(PropVariant) == 24 and PropVariant.value.offset == 8
+    assert ctypes.sizeof(PropertyKey) == 20
+    iid = Guid.from_buffer_copy(UUID("886d8eeb-8cf2-4446-8d02-cdba1dbdcf99").bytes_le)
+    fmtid = Guid.from_buffer_copy(UUID("9f4c2855-9f79-4b39-a8d0-e1d42de1d5f3").bytes_le)
+    get = ctypes.windll.shell32.SHGetPropertyStoreForWindow
+    get.argtypes = (wintypes.HWND, ctypes.POINTER(Guid), ctypes.POINTER(ctypes.c_void_p))
+    get.restype = ctypes.c_long
+    ptr = ctypes.c_void_p()
+    hr = get(hwnd, ctypes.byref(iid), ctypes.byref(ptr))
+    if hr < 0 or not ptr:
+        raise OSError(f"SHGetPropertyStoreForWindow: {hr:#x}")
+    vtable = ctypes.cast(ptr, ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p))).contents
+    release = ctypes.WINFUNCTYPE(wintypes.ULONG, ctypes.c_void_p)(vtable[2])
+    set_value = ctypes.WINFUNCTYPE(
+        ctypes.c_long, ctypes.c_void_p, ctypes.POINTER(PropertyKey), ctypes.POINTER(PropVariant)
+    )(vtable[6])
+    try:
+        for pid, text in values:
+            prop = PropVariant()
+            if text is not None:
+                prop.vt = 31  # VT_LPWSTR; the property store copies the value
+                prop.value.pwszVal = text
+            key = PropertyKey(fmtid, pid)
+            hr = set_value(ptr, ctypes.byref(key), ctypes.byref(prop))
+            if hr < 0:
+                raise OSError(f"IPropertyStore.SetValue({pid}): {hr:#x}")
+    finally:
+        release(ptr)
+
+
+def taskbar_window_style(style):
+    # Main window must appear on the taskbar; the separate timer overlay stays a tool window.
+    return (style | 0x40000) & ~0x80
+
+
+def configure_main_taskbar(window):
+    """Set native properties before showing the top-level main window."""
+    from ctypes import wintypes
+
+    hwnd = int(window.winId())
+    get_style = user32.GetWindowLongPtrW
+    get_style.argtypes = (wintypes.HWND, ctypes.c_int)
+    get_style.restype = ctypes.c_ssize_t
+    set_style = user32.SetWindowLongPtrW
+    set_style.argtypes = (wintypes.HWND, ctypes.c_int, ctypes.c_ssize_t)
+    set_style.restype = ctypes.c_ssize_t
+    old = get_style(hwnd, -20)
+    new = taskbar_window_style(old)
+    if old != new:
+        set_style(hwnd, -20, new)
+        if get_style(hwnd, -20) != new:
+            raise OSError("Could not retain main taskbar window style")
+    # Offline installer hosts the GUI in pythonw.exe; use the actual launcher
+    # for name, icon, pinning and relaunch rather than Python's executable metadata.
+    root = Path(__file__).resolve().parents[1]
+    launcher = root / "DroidOps.exe"
+    if not launcher.is_file():
+        candidate = Path(sys.executable).resolve()
+        if candidate.name.lower() == "droidops.exe":
+            launcher = candidate
+    icon = launcher.parent / "app.ico"
+    if launcher.is_file() and icon.is_file():
+        window_taskbar_properties(
+            hwnd,
+            [
+                (2, f'"{launcher}"'),
+                (3, f"{icon},0"),
+                (4, "Danksy DroidOps"),
+                (5, APP_USER_MODEL_ID),
+            ],
+        )
+        window._taskbar_property_hwnd = hwnd
 
 
 def main():
@@ -2839,6 +2946,11 @@ def main():
     app.setWindowIcon(QIcon(str(resource("app.ico"))))
     try:
         window = Clicker()
+        try:
+            configure_main_taskbar(window)
+        except Exception as exc:
+            # Taskbar metadata must never stop the application starting.
+            window._gui_lag_log.warning("Taskbar identity setup failed: %s", exc)
         window.show()
         result = app.exec()
     finally:

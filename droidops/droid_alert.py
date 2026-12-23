@@ -101,6 +101,7 @@ COMBAT_PASS_INTERVAL = 0.20
 LABEL_MEMORY_SECONDS = 0.32
 REAPPEAR_AFTER = 4.0  # avoid suppressing a distinct repeat spawn for twelve seconds
 CONFIRMED_CLEAR_SECONDS = 0.48
+VISUAL_CLEAR_SECONDS = 1.5
 WATCH_MARGIN = 48
 PAUSED_STATUS = "Droid Watch cannot see the notification area. Keep Fortnite visible."
 BLOCKED_WARNING_KEY = ("watch", "area_not_visible")
@@ -216,6 +217,7 @@ class WatchedRow:
     outlines: tuple[tuple[Word, Image.Image], ...] = ()
     missing_since: float | None = None
     clear_since: float | None = None
+    visual_clear_since: float | None = None
     shapes: tuple = ()
 
     def seen(self, match, image, origin):
@@ -225,6 +227,7 @@ class WatchedRow:
         self.match = match
         self.missing_since = None
         self.clear_since = None
+        self.visual_clear_since = None
 
     def still_visible(self, image, origin):
         if image is None or not self.outlines:
@@ -247,6 +250,20 @@ class WatchedRow:
                 ):
                     return True
         return False
+
+    def visual_reference_valid(self, image, origin):
+        # A failed/partial OCR read is not evidence that the card is gone.
+        # Require a reliable original visual reference and in-bounds pixels.
+        return (
+            image is not None
+            and len(self.outlines) == 2
+            and len(self.shapes) == 2
+            and all(
+                same_outline(mask, mask) and local_crop(image, word.box, origin) is not None
+                for word, mask in self.outlines
+            )
+            and all(shape_agrees(mask, mask) for _, mask in self.shapes)
+        )
 
     def clearly_empty(self, image, origin):
         # Textured or occluded frames remain uncertain.
@@ -271,11 +288,17 @@ class DroidTracker:
     def reset(self):
         self.tracks.clear()
 
+    def resume_after_visibility_gap(self):
+        # Losing sight of the feed cannot prove any selected droid left it.
+        self.tracks = {pair: rows for pair, rows in self.tracks.items() if pair in ALERT_CHOICES}
+        self.suspend()
+
     def suspend(self):
         for rows in self.tracks.values():
             for row in rows:
                 row.missing_since = None
                 row.clear_since = None
+                row.visual_clear_since = None
 
     def update(self, matches, now, image=None, origin=(0, 0), *, partial=False):
         observed = {}
@@ -290,17 +313,18 @@ class DroidTracker:
                 updated[pair] = self.tracks[pair]
                 continue
             present = observed.get(pair, [])
+            strict = pair in ALERT_CHOICES
             remembered = [
                 row
                 for row in self.tracks.get(pair, [])
-                if (row.missing_since is None or now - row.missing_since < REAPPEAR_AFTER)
-                and (row.clear_since is None or now - row.clear_since < CONFIRMED_CLEAR_SECONDS)
-                # A *different* fully recognised notification in the old slot
-                # proves the previous occurrence was replaced. Otherwise a
-                # second Kyber Mythic in the same location can be suppressed
-                # for up to twelve seconds by the old track.
-                and not any(
-                    other.pair != pair and same_notification(row.match, other) for other in matches
+                if strict
+                or (
+                    (row.missing_since is None or now - row.missing_since < REAPPEAR_AFTER)
+                    and (row.clear_since is None or now - row.clear_since < CONFIRMED_CLEAR_SECONDS)
+                    and not any(
+                        other.pair != pair and same_notification(row.match, other)
+                        for other in matches
+                    )
                 )
             ]
             candidates = sorted(
@@ -315,6 +339,20 @@ class DroidTracker:
                 if row_index not in used and match_index not in assignments:
                     assignments[match_index] = remembered[row_index]
                     used.add(row_index)
+            if strict:
+                # OCR may redraw or move the same notification beyond the
+                # normal position tolerance. An additional simultaneous row
+                # is new; a lone moved row is not proof of another spawn.
+                remaining = sorted(
+                    (row_distance(row.match, match), row_index, match_index)
+                    for row_index, row in enumerate(remembered)
+                    for match_index, match in enumerate(present)
+                    if row_index not in used and match_index not in assignments
+                )
+                for _, row_index, match_index in remaining:
+                    if row_index not in used and match_index not in assignments:
+                        assignments[match_index] = remembered[row_index]
+                        used.add(row_index)
             rows = []
             for index, match in enumerate(present):
                 row = assignments.get(index)
@@ -332,6 +370,40 @@ class DroidTracker:
                 # A missing OCR read is not evidence of a despawn if both
                 # label outlines are still visible in the same place.
                 occupied = any(duplicate_notification(row.match, match) for match in present)
+                if strict:
+                    # Never rearm from elapsed time or an OCR dropout alone.
+                    # Two or more full observations must show the old slot
+                    # cleared/replaced across the confirmation interval.
+                    replaced = any(
+                        other.pair != pair and same_notification(row.match, other)
+                        for other in matches
+                    )
+                    definite_clear = row.clearly_empty(image, origin) or replaced
+                    visual_reference = row.visual_reference_valid(image, origin)
+                    absent = (
+                        not occupied
+                        and (definite_clear or visual_reference)
+                        and not row.still_visible(image, origin)
+                    )
+                    if absent and definite_clear:
+                        if row.clear_since is None:
+                            row.clear_since = now
+                        elif now - row.clear_since >= CONFIRMED_CLEAR_SECONDS:
+                            continue
+                    else:
+                        row.clear_since = None
+                    # The game background is often textured, not blank.
+                    # Rearm only after continuous valid pixels show BOTH
+                    # previously verified label shapes gone, not a missed OCR read.
+                    if absent and visual_reference:
+                        if row.visual_clear_since is None:
+                            row.visual_clear_since = now
+                        elif now - row.visual_clear_since >= VISUAL_CLEAR_SECONDS:
+                            continue
+                    else:
+                        row.visual_clear_since = None
+                    rows.append(row)
+                    continue
                 if not occupied and row.still_visible(image, origin):
                     row.missing_since = None
                     row.clear_since = None
@@ -2123,9 +2195,8 @@ class DroidAlert(QObject):
                     captured_at, view, frame = item
                     segment, _, capture_region = view
                     if last_capture is not None and segment != last_capture[0][0]:
-                        # The area was hidden, then reappeared. The old spawn
-                        # must not suppress a newly visible Kyber Mythic.
-                        tracker.reset()
+                        # A hidden notification area does not establish a new spawn.
+                        tracker.resume_after_visibility_gap()
                         uncertain_confirmation.reset()
                         visual_confirmation.reset()
                     elif last_capture is not None and captured_at - last_capture[1] > 0.5:
@@ -2324,7 +2395,8 @@ class DroidAlert(QObject):
         instructions = QLabel(
             "Choose the droid notification and side-by-side rarity area once. "
             "The saved crop follows Fortnite when its window moves or resizes. "
-            "Each alert announces the droid, rings for 7 seconds and repeats the name. "
+            "Each new droid is announced, followed by a 4-second chime, "
+            "the same announcement, and a final 4-second chime. "
             "Keep Fortnite visible on its monitor; you may freely use applications on your other screen. "
             "Minimising Fortnite or covering the notification pauses screen-based detection."
         )

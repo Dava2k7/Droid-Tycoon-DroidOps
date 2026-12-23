@@ -13,7 +13,8 @@ def test_every_choice_has_a_readable_sound():
         ) as wav:
             assert wav.getnchannels() == 1
             assert wav.getsampwidth() == 2
-            assert 9 < wav.getnframes() / wav.getframerate() < 20
+            duration = wav.getnframes() / wav.getframerate()
+            assert 11 < duration < 14
 
 
 def test_supplied_artwork_has_transparency_and_icon_sizes():

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.67
+
+- All 45 Droid Watch alerts now announce the detected droid first, play a four-second chime, repeat the full announcement and play a final four-second chime before stopping.
+- Improved duplicate-alert tracking across brief recognition misses and visibility interruptions.
+
 ## 1.0.66
 
 - **Timers/Alerts:** Green and grey switches show which tools are enabled. Click a switch to turn its tool on or off, or click the rest of the row to open its settings.

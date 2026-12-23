@@ -90,3 +90,83 @@ def test_partial_fast_pass_never_realerts_when_full_pass_runs():
     assert tracker.update(early, 2, partial=True) == early
     assert tracker.tracks["Beskar Epic"][0].missing_since is None
     assert tracker.update(early + other, 2) == []
+
+
+@pytest.mark.parametrize("pair", ALERT_CHOICES)
+def test_all_pairs_ocr_dropout_and_motion_never_replay_same_occurrence(pair):
+    tracker = DroidTracker()
+    variant, rarity = pair.lower().split()
+    initial = matching_droids(words(variant, rarity))
+    shifted = matching_droids(words(variant, rarity, y=180))
+    assert tracker.update(initial, 1) == initial
+    # No verified clearance even after more than the old four-second timeout.
+    assert tracker.update([], 1.2) == []
+    assert tracker.update([], 12.0) == []
+    assert tracker.update(shifted, 12.1, partial=True) == []
+    assert tracker.update(shifted, 12.1) == []
+    tracker.resume_after_visibility_gap()
+    assert tracker.update(shifted, 30) == []
+
+
+@pytest.mark.parametrize("pair", ALERT_CHOICES)
+def test_all_pairs_rearm_only_after_observed_clearance(pair):
+    from PIL import Image
+
+    tracker = DroidTracker()
+    variant, rarity = pair.lower().split()
+    initial = matching_droids(words(variant, rarity))
+    blank = Image.new("RGB", (700, 250))
+    assert tracker.update(initial, 1) == initial
+    assert tracker.update([], 2, blank) == []
+    # A brief unreadable/empty frame must not rearm.
+    assert tracker.update(initial, 2.2) == []
+    assert tracker.update([], 3, blank) == []
+    assert tracker.update([], 3.25, blank) == []
+    assert tracker.update([], 3.51, blank) == []
+    assert tracker.update(initial, 4) == initial
+    assert tracker.update(initial, 4.2) == []
+
+
+@pytest.mark.parametrize("pair", ALERT_CHOICES)
+def test_new_row_can_alert_while_first_still_visible(pair):
+    tracker = DroidTracker()
+    variant, rarity = pair.lower().split()
+    first = matching_droids(words(variant, rarity))
+    second = matching_droids(words(variant, rarity, y=180))
+    assert tracker.update(first, 1) == first
+    assert tracker.update(first + second, 2, partial=True) == second
+    assert tracker.update(first + second, 2) == []
+    assert tracker.update(first + second, 9) == []
+
+
+def test_kyber_replaced_by_different_confirmed_notification():
+    tracker = DroidTracker()
+    kyber = matching_droids(words("kyber"))
+    other = matching_droids(words("beskar"))
+    assert tracker.update(kyber, 1) == kyber
+    assert tracker.update(other, 2, partial=True) == other
+    assert all(m.pair != "Kyber Mythic" for m in tracker.update(kyber + other, 2))
+    assert tracker.update(other, 3) == []
+    assert tracker.update(other, 3.6) == []
+    assert tracker.update(kyber, 4) == kyber
+
+
+def test_textured_background_requires_sustained_visible_absence(monkeypatch):
+    from PIL import Image
+    from droidops.droid_alert import WatchedRow
+
+    state = DroidTracker()
+    match = matching_droids(words("rainbow", "epic"))
+    textured = Image.new("RGB", (700, 250))
+    monkeypatch.setattr(WatchedRow, "clearly_empty", lambda *args: False)
+    monkeypatch.setattr(WatchedRow, "visual_reference_valid", lambda *args: True)
+    monkeypatch.setattr(WatchedRow, "still_visible", lambda *args: False)
+    assert state.update(match, 1) == match
+    assert state.update([], 2, textured) == []
+    assert state.update(match, 2.3, textured) == []
+    assert state.update([], 3, textured) == []
+    assert state.update([], 3.4, textured) == []
+    assert state.update([], 3.8, textured) == []
+    assert state.update([], 4.2, textured) == []
+    assert state.update([], 4.6, textured) == []
+    assert state.update(match, 5, textured) == match

@@ -2,7 +2,7 @@
 
 DroidOps is my Windows companion app for Droid Tycoon. It brings Droid Watch rarity alerts, Drop Timers, Credit Target, Auto Scrap and the CB-23 mission loop into one desktop window.
 
-**Current version: 1.0.66 · Work In Progress · MIT open source**
+**Current version: 1.0.67 · Work In Progress · MIT open source**
 
 ![Danksy DroidOps 1.0.66 dashboard with the SRB Path/Fusion button and live Droid Watch status](docs/assets/droidops-1.0.66/dashboard.png)
 
@@ -16,7 +16,7 @@ If DroidOps has been useful to you, you’re welcome to buy me a pint. Completel
 
 ## Download and install
 
-Open this repository's **Releases** section and download **Danksy_DroidOps_1.0.66_Windows_Setup.exe** from the release assets. Run it, follow Setup, and restart Windows if prompted. Then open DroidOps from the desktop or Start menu.
+Open this repository's **Releases** section and download **Danksy_DroidOps_1.0.67_Windows_Setup.exe** from the release assets. Run it, follow Setup, and restart Windows if prompted. Then open DroidOps from the desktop or Start menu.
 
 Setup includes its own Python runtime, application libraries, OCR models, voices, alarms and artwork. It installs the bundled ViGEmBus virtual Xbox controller driver if it is missing. You do not need to install Python, run a BAT file or download dependencies separately to use the installed app.
 
@@ -41,7 +41,7 @@ GitHub's **Source code** downloads are for the source project. Choose the **Wind
 
 ## Screenshots
 
-All feature screenshots are refreshed from DroidOps 1.0.66. Actual Qt interface, rendered in an isolated test environment with no game running. Windows fonts and window borders may differ.
+The Droid Watch screenshot is refreshed from 1.0.67; the other feature windows show the unchanged 1.0.66 interface. Actual Qt interface, rendered in an isolated test environment with no game running. Windows fonts and window borders may differ.
 
 ### SRB Path/Fusion
 
@@ -77,7 +77,7 @@ Enable the alert for the green READY! prompt or test its voice.
 
 Choose the variants and rarities to announce, and test the voice and alarm.
 
-![DroidOps 1.0.66: Droid Watch and voice alerts](docs/assets/droidops-1.0.66/droid-watch.png)
+![DroidOps 1.0.67: Droid Watch and voice alerts](docs/assets/droidops-1.0.67/droid-watch.png)
 
 ### Credit Target
 
@@ -115,7 +115,7 @@ Open a feature for the steps. See the [full user guide](docs/USER_GUIDE.md) for 
 <li>Tick the combinations you want and select <strong>Start Watching</strong>. Keep the notification area visible, even when the game is out of focus. The optional voice warning tells you once when the area cannot be seen.</li>
 </ol>
 
-<p><a href="docs/assets/droidops-1.0.66/droid-watch.png">Droid Watch screenshot</a></p>
+<p><a href="docs/assets/droidops-1.0.67/droid-watch.png">Droid Watch screenshot</a></p>
 
 </details>
 
@@ -123,7 +123,7 @@ Open a feature for the steps. See the [full user guide](docs/USER_GUIDE.md) for 
 
 <ol>
 <li>Open <strong>Timers/Alerts → Droid Watch</strong> and use <strong>Test Alert</strong> to check playback.</li>
-<li>When a selected match appears, Courtney speaks the name, the original alarm plays and Courtney repeats the name.</li>
+<li>When a selected match appears, Courtney announces the detected droid, plays a four-second chime, repeats the full announcement, plays a final four-second chime and stops.</li>
 </ol>
 
 </details>
@@ -177,6 +177,11 @@ Open a feature for the steps. See the [full user guide](docs/USER_GUIDE.md) for 
 <li>Keep the default UTC schedule or change it and adjust the position. The countdowns keep showing when you Alt+Tab or minimise Fortnite.</li>
 </ol>
 </details>
+
+## What's new in 1.0.67
+
+- All 45 Droid Watch combinations use the new voice-first sequence: full announcement, four-second original chime, full announcement, four-second chime, then stop.
+- Improved detection tracking helps prevent repeat alerts for the same notification.
 
 ## What's new in 1.0.66
 
@@ -246,7 +251,7 @@ Drop Timers adds an optional click-through countdown strip for Kyber, Mythic and
 
 ## Droid Watch
 
-![Droid Watch variant and rarity settings](docs/assets/droidops-1.0.66/droid-watch.png)
+![Droid Watch variant and rarity settings](docs/assets/droidops-1.0.67/droid-watch.png)
 
 Open **Timers/Alerts → Droid Watch**, or use **Droid Watch Info** in the footer, set the notification window and tick the combinations you want. Keep the complete notification visible, including the variant and rarity beside the droid name. The saved selection follows the Fortnite window.
 
@@ -254,7 +259,7 @@ Open **Timers/Alerts → Droid Watch**, or use **Droid Watch Info** in the foote
 |---|---|
 | Default, Gold, Diamond, Rainbow, Beskar, Galactic, Stellar, Kyber, Scourge | Common, Rare, Epic, Legendary, Mythic |
 
-There are 45 selectable combinations. **Stella** is accepted as **Stellar**. Default and Gold need a notification that the game actually displays. Courtney speaks the recognised name, the original seven-second alarm plays, and Courtney repeats the name once. There are no generic “Possible Mythic” or “Possible Legendary” announcements.
+There are 45 selectable combinations. **Stella** is accepted as **Stellar**. Default and Gold need a notification that the game actually displays. Courtney announces the recognised droid, plays the original chime for four seconds, repeats the full announcement, plays a final four-second chime and stops. There are no generic “Possible Mythic” or “Possible Legendary” announcements.
 
 The game can be out of focus, but its watched area must remain visible. DXcam is used on supported primary displays, reverting to MSS on unsupported displays or capture failures. Minimising or covering the game pauses monitoring; with the visibility voice warning enabled, Courtney warns once and the footer shows **ON (NOT VISIBLE)** until the area is visible again. Recognition can miss unclear, obscured or very brief text. Additional OCR is experimental and off by default; see [privacy](PRIVACY.md) before enabling it.
 
