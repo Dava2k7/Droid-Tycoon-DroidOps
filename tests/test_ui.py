@@ -350,6 +350,9 @@ def test_only_selected_named_pairs_alert_and_enter_history(window, monkeypatch):
     monkeypatch.setattr(alert, "queue_alert", lambda pair: played.append(pair))
     alert.on_match(token, "Kyber Mythic")
     alert.on_match(token, "Diamond Mythic")
+    assert played == []
+    assert alert.group_timer.isActive()
+    alert.flush_alert_group()
     assert played == ["Diamond Mythic"]
     assert [entry.droid for entry in alert.session_history.entries()] == ["Diamond Mythic"]
 

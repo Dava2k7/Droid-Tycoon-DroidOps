@@ -24,7 +24,7 @@ dependencies = {file = ["requirements-runtime.txt"]}
 include = ["droidops*"]
 
 [tool.setuptools.package-data]
-droidops = ["*.wav", "ready.png", "assets/*", "assets/droid_alerts/*", "assets/tessdata/*", "assets/references/*.png"]
+droidops = ["*.wav", "ready.png", "assets/*", "assets/droid_alerts/*", "assets/droid_watch_group/*", "assets/tessdata/*", "assets/references/*.png"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

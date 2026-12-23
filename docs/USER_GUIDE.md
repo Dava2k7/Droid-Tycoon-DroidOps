@@ -55,7 +55,7 @@ The optional **Voice warning when the notification area is not visible** tells y
 
 All five rarities are selectable across Default, Gold, Diamond, Rainbow, Beskar, Galactic, Stellar, Kyber and Scourge. Stella is accepted as Stellar. Default and Gold require a visible game notification. An alert needs both a recognised variant and rarity that you have selected. Unknown or incomplete labels do not trigger generic rarity warnings.
 
-Courtney announces the detected droid, plays the original chime for four seconds, repeats the full announcement, plays a final four-second chime and stops. World Mission and Rebirth also use Courtney, with their existing chimes unchanged. **Test Alert** checks playback. **History** shows this launch's detected alerts and clears when the app closes.
+Courtney groups selected droids confirmed within two seconds, counting matching types. She announces the group, plays the original chime for four seconds, repeats the full group announcement, plays a final four-second chime and stops. A single droid uses its original announcement. World Mission and Rebirth also use Courtney, with their existing chimes unchanged. **Test Alert** checks single playback. **History** shows this launch's detected alerts and clears when the app closes.
 
 Keep the watched area small. Optional evidence screenshots and additional OCR are off by default for new settings. The extra OCR engine uses more memory and its third-party runtime may contact Microsoft. Read [privacy](../PRIVACY.md) before enabling it.
 

@@ -24,6 +24,7 @@ class AlertAudio(QObject):
         self.files = {}
         self.current = self.sound = None
         self.started = False
+        self.generated_clip = None
         self.queued_at = {}
         self.delay = QTimer(self, singleShot=True)
         self.delay.timeout.connect(self.advance)
@@ -35,14 +36,24 @@ class AlertAudio(QObject):
         self.advance()
 
     def cancel(self, key, stop=False):
+        self.cancel_matching(lambda candidate: candidate == key, stop)
+
+    def cancel_matching(self, predicate, stop=False):
         for item in self.queue:
-            if item[0] == key:
+            if predicate(item[0]):
                 self.queued_at.pop(id(item), None)
-        self.queue = deque(item for item in self.queue if item[0] != key)
-        if stop and self.current and self.current[0] == key:
+        self.queue = deque(item for item in self.queue if not predicate(item[0]))
+        if stop and self.current and predicate(self.current[0]):
             self.finish()
 
     def path(self, name):
+        if isinstance(name, bytes):
+            clip = QTemporaryFile(str(Path(QDir.tempPath()) / "droidops-group-XXXXXX.wav"), self)
+            self.generated_clip = clip
+            if not clip.open() or clip.write(name) != len(name):
+                raise OSError("Cannot save grouped alert")
+            clip.close()
+            return clip.fileName()
         if isinstance(name, Path):
             return str(name)
         if name not in self.files:
@@ -90,7 +101,9 @@ class AlertAudio(QObject):
             logging.getLogger("droid_watch").info(
                 "audio_start key=%s clip=%s queue_ms=%.0f",
                 self.current[0],
-                Path(self.current[1]).name,
+                "grouped-watch.wav"
+                if isinstance(self.current[1], bytes)
+                else Path(self.current[1]).name,
                 1000 * (time.monotonic() - queued),
             )
             sound.play()
@@ -118,4 +131,7 @@ class AlertAudio(QObject):
         if sound:
             sound.stop()
             sound.deleteLater()
+        if self.generated_clip is not None:
+            self.generated_clip.deleteLater()
+            self.generated_clip = None
         self.delay.start(pause)

@@ -17,6 +17,7 @@ import re
 import threading
 import time
 from .alert_audio import audio
+from .grouped_watch_audio import GROUP_WINDOW_MS, compose_group_alert
 
 from mss import MSS
 from mss.exception import ScreenShotError
@@ -101,6 +102,7 @@ COMBAT_PASS_INTERVAL = 0.20
 LABEL_MEMORY_SECONDS = 0.32
 REAPPEAR_AFTER = 4.0  # avoid suppressing a distinct repeat spawn for twelve seconds
 CONFIRMED_CLEAR_SECONDS = 0.48
+UNCERTAIN_CONFIRMATION_SECONDS = 1.8
 VISUAL_CLEAR_SECONDS = 1.5
 WATCH_MARGIN = 48
 PAUSED_STATUS = "Droid Watch cannot see the notification area. Keep Fortnite visible."
@@ -1145,7 +1147,10 @@ class UncertainMatchConfirmation:
 
     def confirm(self, candidates, captured_at):
         verified = []
-        if self.last_at is not None and 0 < captured_at - self.last_at <= 1.8:
+        if (
+            self.last_at is not None
+            and 0 < captured_at - self.last_at <= UNCERTAIN_CONFIRMATION_SECONDS
+        ):
             for candidate in candidates:
                 if any(
                     old.pair == candidate.pair
@@ -1431,6 +1436,41 @@ class _ProcessEventSignal:
                 return
 
 
+def handle_scan_continuity(tracker, uncertain, visual, previous, view, captured_at):
+    """Preserve actual clearance evidence across slow OCR; never across hidden HUDs.
+
+    Dropped/intermediate frames are not themselves proof a row has vanished.
+    A later independently observed replacement or valid visual clearance can
+    confirm the earlier evidence, even when OCR is slow. Real visibility gaps
+    invalidate that evidence. Context-free recognition keeps its own stricter
+    two-frame window, and temporal image/label caches are cleared independently.
+    """
+    if previous is None:
+        return
+    old_view, old_at = previous
+    if view[0] != old_view[0]:
+        tracker.resume_after_visibility_gap()
+        uncertain.reset()
+        visual.reset()
+    elif view != old_view:
+        tracker.suspend()
+        uncertain.reset()
+        visual.reset()
+    elif captured_at - old_at > UNCERTAIN_CONFIRMATION_SECONDS:
+        # Stale uncertain OCR readings must never establish a new identity.
+        uncertain.reset()
+        visual.reset()
+
+
+def ocr_cooldown_seconds(elapsed, backlog):
+    """The capture thread already rate-limits capture and memory.
+
+    Never add a second full OCR-duration idle period when a fresh frame is
+    waiting. Native OCR remains on its single, lower-priority worker.
+    """
+    return 0.0 if backlog else min(0.1, max(0.03, elapsed * 0.08))
+
+
 def capture_wait_seconds(area, backlog, elapsed):
     """Give Windows and OCR breathing room before requesting another frame."""
     delay = SCAN_INTERVAL
@@ -1557,6 +1597,14 @@ class DroidAlert(QObject):
             for pair in ALERT_CHOICES
             if settings.value(PAIR_SETTING_PREFIX + pair, pair in DEFAULT_ALERT_CHOICES, type=bool)
         }
+        # The first confirmed detection opens a bounded collection window.
+        # Other selected droids arriving during it become one voice alert.
+        self.pending_alert_pairs = []
+        self.group_timer = QTimer(self)
+        self.group_timer.setSingleShot(True)
+        self.group_timer.setTimerType(Qt.TimerType.PreciseTimer)
+        self.group_timer.setInterval(GROUP_WINDOW_MS)
+        self.group_timer.timeout.connect(self.flush_alert_group)
         self.alert_sequence = 0
         self.last_alert_time = 0.0
         self.last_alert_pair = ""
@@ -1624,6 +1672,9 @@ class DroidAlert(QObject):
             self.enabled_pairs.add(pair)
         else:
             self.enabled_pairs.discard(pair)
+            self.pending_alert_pairs = [p for p in self.pending_alert_pairs if p != pair]
+            if not self.pending_alert_pairs:
+                self.group_timer.stop()
             audio().cancel(("watch", pair), stop=True)
         self.settings.setValue(PAIR_SETTING_PREFIX + pair, enabled)
 
@@ -1642,6 +1693,44 @@ class DroidAlert(QObject):
         watch_logger().info("alert_queued pair=%s clip=%s", pair, filename)
         return True
 
+    def collect_alert(self, pair):
+        self.pending_alert_pairs.append(pair)
+        if not self.group_timer.isActive():
+            self.group_timer.start()
+
+    def flush_alert_group(self):
+        self.group_timer.stop()
+        pairs = tuple(pair for pair in self.pending_alert_pairs if pair in self.enabled_pairs)
+        self.pending_alert_pairs.clear()
+        if not self.active or not pairs:
+            return
+        if len(pairs) == 1:
+            self.queue_alert(pairs[0])
+            return
+        self.queue_group_alert(pairs)
+
+    def queue_group_alert(self, pairs, test=False):
+        try:
+            clip = compose_group_alert(pairs, self.resource)
+        except (OSError, ValueError, EOFError) as exc:
+            # Never lose individual notifications if a recording is missing.
+            watch_logger().error("group_audio_failed pairs=%s error=%s", pairs, exc)
+            for pair in pairs:
+                self.queue_alert(pair)
+            return
+        key = ("watch-group", pairs)
+
+        def failed():
+            watch_logger().error("group_playback_failed pairs=%s", pairs)
+            self.set_state("Combined alarm could not play; replaying individual alerts")
+            if self.active or test:
+                for pair in pairs:
+                    if pair in self.enabled_pairs:
+                        self.queue_alert(pair)
+
+        audio().enqueue(key, clip, error=failed)
+        watch_logger().info("group_alert_queued pairs=%s", pairs)
+
     def test_alert(self):
         if self.enabled_pairs and not audio().current:
             sample = (
@@ -1650,6 +1739,19 @@ class DroidAlert(QObject):
                 else next(pair for pair in ALERT_CHOICES if pair in self.enabled_pairs)
             )
             self.queue_alert(sample)
+
+    def test_group_alert(self):
+        # Two samples from enabled choices, or two of the only enabled choice.
+        if not self.enabled_pairs or audio().current:
+            return
+        choices = [pair for pair in ALERT_CHOICES if pair in self.enabled_pairs]
+        first = "Kyber Mythic" if "Kyber Mythic" in choices else choices[0]
+        second = (
+            "Stellar Legendary"
+            if "Stellar Legendary" in choices and first != "Stellar Legendary"
+            else next((pair for pair in choices if pair != first), first)
+        )
+        self.queue_group_alert((first, second), test=True)
 
     def _record_history(self, name, classification):
         self.session_history.record(name, classification)
@@ -1670,7 +1772,7 @@ class DroidAlert(QObject):
         explanation = QLabel(
             "Alerts detected since this programme was opened. "
             "History is held in memory and cleared when the programme exits. "
-            "Test Alert does not add an entry."
+            "Test alerts do not add entries."
         )
         explanation.setWordWrap(True)
         layout.addWidget(explanation)
@@ -1733,7 +1835,7 @@ class DroidAlert(QObject):
                 pass
             status = "Watching" if self.watch_visible else PAUSED_STATUS
             self.set_state(f"{status}\nLast alert: {self.last_match}")
-            self.queue_alert(pair)
+            self.collect_alert(pair)
 
     def on_failure(self, cancelled, error):
         if self.active and self.cancel is cancelled:
@@ -1950,7 +2052,12 @@ class DroidAlert(QObject):
                 self.process_stop.set()
             self.set_state("Off")
         self.blocked_warning_timer.stop()
+        self.group_timer.stop()
+        self.pending_alert_pairs.clear()
         self.blocked_warned = False
+        audio().cancel_matching(
+            lambda key: isinstance(key, tuple) and key[0] == "watch-group", stop=True
+        )
         audio().cancel(BLOCKED_WARNING_KEY, stop=True)
         for pair in ALERT_CHOICES:
             audio().cancel(("watch", pair), stop=True)
@@ -2193,16 +2300,15 @@ class DroidAlert(QObject):
                     if isinstance(item, Exception):
                         raise item
                     captured_at, view, frame = item
-                    segment, _, capture_region = view
-                    if last_capture is not None and segment != last_capture[0][0]:
-                        # A hidden notification area does not establish a new spawn.
-                        tracker.resume_after_visibility_gap()
-                        uncertain_confirmation.reset()
-                        visual_confirmation.reset()
-                    elif last_capture is not None and captured_at - last_capture[1] > 0.5:
-                        tracker.suspend()
-                        uncertain_confirmation.reset()
-                        visual_confirmation.reset()
+                    _, _, capture_region = view
+                    handle_scan_continuity(
+                        tracker,
+                        uncertain_confirmation,
+                        visual_confirmation,
+                        last_capture,
+                        view,
+                        captured_at,
+                    )
                     if (
                         last_capture is None
                         or view != last_capture[0]
@@ -2340,7 +2446,7 @@ class DroidAlert(QObject):
                         last_frame = snapshot
                         counts["read"] += 1
                         ended = time.monotonic()
-                        cooldown = min(1.0, max(0.03, ended - began))
+                        cooldown = ocr_cooldown_seconds(ended - began, has_backlog())
                         if ended >= next_report:
                             log.info(
                                 "scan ocr_ms=%.0f frame_age_ms=%.0f queue=%s counts=%s detected=%s",
@@ -2362,7 +2468,7 @@ class DroidAlert(QObject):
                         )
                         next_health = heartbeat_at + 2.0
                     report_matches(tracker.update(matches, captured_at, image, capture_region[:2]))
-                    if cooldown:
+                    if cooldown and not has_backlog():
                         cancelled.wait(cooldown)
         except Exception as exc:
             if not cancelled.is_set():
@@ -2395,8 +2501,8 @@ class DroidAlert(QObject):
         instructions = QLabel(
             "Choose the droid notification and side-by-side rarity area once. "
             "The saved crop follows Fortnite when its window moves or resizes. "
-            "Each new droid is announced, followed by a 4-second chime, "
-            "the same announcement, and a final 4-second chime. "
+            "Droids confirmed within two seconds are announced together, counting matching droids. "
+            "The announcement, 4-second chime, announcement and final 4-second chime then play once. "
             "Keep Fortnite visible on its monitor; you may freely use applications on your other screen. "
             "Minimising Fortnite or covering the notification pauses screen-based detection."
         )
@@ -2434,7 +2540,9 @@ class DroidAlert(QObject):
             buttons.addWidget(button)
         layout.addLayout(buttons)
         history.setToolTip("View alerts detected during this launch; none are restored next time")
-        layout.addWidget(history)
+        group_buttons = QHBoxLayout()
+        group_buttons.addWidget(history)
+        layout.addLayout(group_buttons)
         auto_watch = QCheckBox("Automatically start Watch Droid when this programme opens")
         auto_watch.setChecked(self.auto_start_enabled)
         auto_watch.setToolTip(
