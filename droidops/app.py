@@ -2438,6 +2438,8 @@ class Clicker(QMainWindow):
             return
         dialog = QDialog(panel_parent if panel_parent is not None else self)
         dialog.setWindowTitle("CB-23 Mission Loop")
+        dialog.setObjectName("cb23Settings")
+        dialog.setStyleSheet("QDialog#cb23Settings { background: #18151a; color: #f5f0f1; }")
         form = QFormLayout(dialog)
         instructions = QLabel(
             "Stand facing the Astromech terminal with the claim point 90° to your left. "
@@ -2512,7 +2514,12 @@ class Clicker(QMainWindow):
             button.clicked.connect(action)
             actions.addWidget(button)
         form.addRow(actions)
-        dialog.setMinimumWidth(490)
+        dialog.setMinimumWidth(610)
+        # At the chosen default width reserve the complete wrapped help text.
+        text_width = 610 - form.contentsMargins().left() - form.contentsMargins().right()
+        instructions.ensurePolished()
+        instructions.setMinimumHeight(max(112, instructions.heightForWidth(text_width) + 8))
+        dialog.adjustSize()
         if modeless:
             dialog.setWindowModality(Qt.WindowModality.NonModal)
             dialog.finished.connect(lambda *_: dialog.deleteLater())

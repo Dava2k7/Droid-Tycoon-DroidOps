@@ -44,11 +44,11 @@ If you like my software and would like a chance to meet the man behind the Droid
 
 Open this repository's **Releases** section and download **Danksy_DroidOps_1.0.70_Windows_Setup.exe** from the release assets. Run it, follow Setup, and restart Windows if prompted. Then open DroidOps from the desktop or Start menu.
 
-Setup includes its own Python runtime, application libraries, OCR models, voices, alarms and artwork. It installs the bundled ViGEmBus virtual Xbox controller driver if it is missing. You do not need to install Python, run a BAT file or download dependencies separately to use the installed app.
+The Windows Setup installer includes all required components, voices, alarms and artwork.
 
 GitHub's **Source code** downloads are for the source project. Choose the **Windows_Setup.exe** asset to install the program. The previous installer remains available in earlier releases.
 
-**Requirements:** an Intel/AMD 64-bit Windows 10 or Windows 11 PC, administrator access for Setup, and enough usable screen space for the fixed 1080 × 780 window at your Windows display scaling. Windows on ARM, macOS and Linux are not supported app targets. The watcher needs the game's notification area to remain visible.
+**Requirements:** an Intel/AMD 64-bit Windows 10 or Windows 11 PC, administrator access for Setup, and a supported display. **PC only:** Windows on ARM, macOS, Linux, consoles and mobile devices are not supported. The watcher needs the game's notification area to remain visible.
 
 ## What it does
 
@@ -76,7 +76,7 @@ Unchanged feature screenshots are from 1.0.69; new overlay and compact dashboard
 
 ### SRB Path/Fusion
 
-![DroidOps 1.0.69 SRB Path/Fusion menu](docs/assets/droidops-1.0.69/srb-menu.png)
+![DroidOps 1.0.70 SRB Path/Fusion menu](docs/assets/droidops-1.0.70/srb-menu.png)
 
 ### Timers/Alerts
 
@@ -126,13 +126,13 @@ Auto Scrap is configured on the dashboard and can also be toggled from the in-ga
 
 View the mission timing, controller inputs and camera-turn settings.
 
-![DroidOps 1.0.69: CB-23 Loop](docs/assets/droidops-1.0.69/cb23-loop.png)
+![DroidOps 1.0.70: CB-23 Loop](docs/assets/droidops-1.0.70/cb23-loop.png)
 
 ### Session History
 
 Review Droid Watch alerts from the current session.
 
-![DroidOps 1.0.69: Session History](docs/assets/droidops-1.0.69/session-history.png)
+![DroidOps 1.0.70: Session History](docs/assets/droidops-1.0.70/session-history.png)
 
 ## Quick guides
 
@@ -242,7 +242,7 @@ In a controlled capture test on one Windows PC, median frame acquisition fell fr
 - Open **SRB Path/Fusion** for six cycle paths and the **Fusion Recipe Guide**. Images open at 100%; the window fits the image where your monitor allows. Double-click for 200% or 100%, use **+**, **−** or **Fit**, and hold the left mouse button to drag the image.
 - **Droid Watch Info** now shows live status in the footer, with the circled info guide on its right. Open Droid Watch settings from **Timers/Alerts** or the footer.
 
-![DroidOps 1.0.69 SRB Path/Fusion menu with six cycle options and the Fusion Recipe Guide](docs/assets/droidops-1.0.69/srb-menu.png)
+![DroidOps 1.0.70 SRB Path/Fusion menu with six cycle options and the Fusion Recipe Guide](docs/assets/droidops-1.0.70/srb-menu.png)
 
 ## What’s new in 1.0.58
 

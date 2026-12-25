@@ -1767,6 +1767,7 @@ class DroidAlert(QObject):
         dialog.setObjectName("rareDroidAlarm")
         dialog.setStyleSheet("QDialog#rareDroidAlarm { background: #18151a; color: #f5f0f1; }")
         dialog.setWindowTitle("Watch Droid — Session Alert History")
+        dialog.setMinimumSize(560, 360)
         dialog.resize(660, 445)
         layout = QVBoxLayout(dialog)
         explanation = QLabel(
@@ -1779,6 +1780,14 @@ class DroidAlert(QObject):
         count = QLabel()
         layout.addWidget(count)
         table = QTableWidget(0, 3, dialog)
+        table.setStyleSheet(
+            "QTableWidget { background: #121016; alternate-background-color: #211822; "
+            "color: #f5f0f1; gridline-color: #4b303d; border: 1px solid #654052; "
+            "selection-background-color: #78314c; selection-color: #fff5f9; }"
+            "QHeaderView::section { background: #301b26; color: #fff0f4; "
+            "border: none; border-right: 1px solid #654052; padding: 5px 8px; font-weight: 700; }"
+            "QTableCornerButton::section { background: #301b26; border: 1px solid #654052; }"
+        )
         table.setHorizontalHeaderLabels(["Local time", "Droid / rarity", "Detection"])
         table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)

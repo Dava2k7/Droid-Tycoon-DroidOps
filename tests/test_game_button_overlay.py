@@ -988,33 +988,70 @@ def test_overlay_fits_common_resolutions_and_display_scaling():
 
 
 def test_native_layered_window_pointer_style_when_available():
-    import ctypes
     import os
+    import subprocess
+    import sys
+    import textwrap
     import pytest
-    from droidops.game_button_overlay import set_native_passthrough
 
     if os.name != "nt":
         pytest.skip("Requires Windows native window manager")
-    app = QApplication.instance() or QApplication([])
-    widget = QWidget(None, Qt.WindowType.Window | Qt.WindowType.FramelessWindowHint)
-    widget.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
-    widget.show()
-    app.processEvents()
-    try:
-        hwnd = int(widget.winId())
-        get_style = ctypes.windll.user32.GetWindowLongPtrW
-        get_style.argtypes = (ctypes.wintypes.HWND, ctypes.c_int)
-        get_style.restype = ctypes.c_ssize_t
-        before = get_style(hwnd, -20)
-        assert before & 0x80000  # WS_EX_LAYERED
-        assert set_native_passthrough(widget, True)
-        assert get_style(hwnd, -20) & 0x20
-        assert set_native_passthrough(widget, False)
-        assert not get_style(hwnd, -20) & 0x20
-        assert get_style(hwnd, -20) & 0x80000
-    finally:
-        widget.close()
+
+    # Most UI tests use Qt's offscreen plugin; its synthetic winId is not an
+    # HWND. Exercise the actual production dock in a separate Windows Qt
+    # process, rather than interpreting the synthetic ID as a native window.
+    check = textwrap.dedent(
+        """
+        import ctypes
+        from ctypes import wintypes
+        from PySide6.QtWidgets import QApplication, QWidget, QPushButton
+        from droidops.game_button_overlay import BUTTONS, GameButtonDock, set_native_passthrough
+
+        app = QApplication([])
+        assert app.platformName().lower() == 'windows', app.platformName()
+        main = QWidget()
+        dock = GameButtonDock({n: QPushButton(title, main) for n, title in BUTTONS}, lambda _: None)
+        dock.show()
         app.processEvents()
+        try:
+            hwnd = int(dock.winId())
+            user32 = ctypes.windll.user32
+            is_window = user32.IsWindow
+            is_window.argtypes = (wintypes.HWND,)
+            is_window.restype = wintypes.BOOL
+            assert is_window(hwnd), 'Qt must supply a real HWND'
+            get_style = user32.GetWindowLongPtrW
+            get_style.argtypes = (wintypes.HWND, ctypes.c_int)
+            get_style.restype = ctypes.c_ssize_t
+            before = get_style(hwnd, -20)
+            assert before & 0x80000, hex(before)
+            assert set_native_passthrough(dock, True)
+            assert get_style(hwnd, -20) & 0x20
+            assert get_style(hwnd, -20) & 0x80000
+            assert set_native_passthrough(dock, False)
+            assert not get_style(hwnd, -20) & 0x20
+            assert get_style(hwnd, -20) & 0x80000
+            # Confirm the dock's own production focus transitions use the flags.
+            dock.set_mouse_passthrough(True)
+            app.processEvents()
+            assert get_style(hwnd, -20) & 0x20
+            dock.set_mouse_passthrough(False)
+            app.processEvents()
+            assert not get_style(hwnd, -20) & 0x20
+        finally:
+            dock.close()
+            app.processEvents()
+        """
+    )
+    environment = dict(os.environ, QT_QPA_PLATFORM="windows")
+    result = subprocess.run(
+        [sys.executable, "-c", check],
+        env=environment,
+        capture_output=True,
+        text=True,
+        timeout=45,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
 
 
 def test_f7_shortcut_switches_only_between_game_and_overlay():
