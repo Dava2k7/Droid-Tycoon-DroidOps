@@ -134,8 +134,16 @@
     .feature-screenshot{margin:0;padding:clamp(14px,3vw,26px);background:#151018;border:1px solid #603141;border-radius:12px;min-width:0}
     .feature-screenshot h3{margin:0 0 8px;font-size:clamp(21px,4vw,29px);line-height:1.2}
     .feature-screenshot p,.screenshot-note{margin:0 0 15px;color:var(--muted)}
-    .feature-screenshot picture,.feature-screenshot img{display:block;max-width:100%;height:auto;margin-inline:auto;border-radius:6px}
+    .feature-screenshot picture,.feature-screenshot img{display:block;max-width:100%;height:auto;max-height:none;margin-inline:auto;border-radius:6px}.feature-screenshot img{object-fit:contain;aspect-ratio:auto}
     .feature-screenshot img+img{margin-top:16px}
+    .pc-platform{display:inline-flex;align-items:center;gap:11px;margin:12px 0 0;padding:8px 13px;border:1px solid #ff5474;border-radius:5px;background:linear-gradient(120deg,#59152a,#1d1019);box-shadow:0 0 22px #f52a4933;font:900 clamp(25px,3vw,35px)/1 var(--display);letter-spacing:.06em;color:#fff;text-transform:uppercase}
+    .pc-platform small{font:800 11px/1.2 var(--body);letter-spacing:.12em;color:#ffc0d0;display:block}
+    .hero-art .pc-signal{position:absolute;z-index:4;right:2%;bottom:2%;display:flex;flex-direction:column;align-items:center;padding:12px 23px;border:1px solid #ff5775;border-radius:6px;background:#24111cF2;box-shadow:0 0 22px #f52a4955;text-align:center}
+    .pc-signal strong{font:900 clamp(34px,4.5vw,58px)/.94 var(--display);letter-spacing:.075em;color:#ff5474;text-shadow:0 0 12px #ff365f;animation:pc-glow 2.2s ease-in-out infinite}
+    .pc-signal small{font:800 10px/1.4 var(--body);color:#fff0f6;letter-spacing:.15em;margin-top:6px}
+    @keyframes pc-glow{0%,100%{opacity:1;text-shadow:0 0 16px #ff365f,0 0 28px #f62c48}50%{opacity:.68;text-shadow:0 0 3px #ff365f}}
+    @media(max-width:780px){.hero-art .pc-signal{right:0;bottom:1%;padding:9px 16px}.pc-signal strong{font-size:40px}.pc-platform{font-size:27px}}
+    @media(prefers-reduced-motion:reduce){.pc-signal strong{animation:none;opacity:1}}
     .creator-section{padding:36px 0;background:#100d14}
     .creator-card{display:grid;grid-template-columns:1fr minmax(280px,.75fr);gap:24px;align-items:center;border:1px solid #603141;border-radius:12px;padding:clamp(20px,4vw,34px);background:linear-gradient(135deg,#24131e,#14121a 72%)}
     .creator-card h2{font:800 clamp(29px,4vw,43px)/1.05 var(--display);margin:9px 0;color:#fff6f8;text-transform:uppercase}
@@ -186,6 +194,7 @@
         <div class="hero-copy">
           <div class="signal"><span class="signal-dot" aria-hidden="true"></span> Droid Tycoon - Droidops by Danksy</div>
           <h1 id="hero-title" aria-label="Droid Tycoon - Droidops by Danksy"><span class="small-line">Droid Tycoon</span><span class="red-line">DroidOps</span><span class="byline">BY DANKSY</span></h1>
+          <div class="pc-platform"><span>PC ONLY</span><small>WINDOWS<br>10 / 11</small></div>
           <p class="hero-sub"><strong>Your No. 1 Droid Companion App for PC</strong><br>New in 1.0.70: <strong>F7 overlay access, click-through gameplay and adaptive window scaling</strong>. A free Windows PC-only companion built by a Droid Tycoon player.</p>
           <div class="hero-cta">
             <a class="btn btn-primary release-link" href="https://github.com/Dava2k7/Droid-Tycoon-DroidOps/releases/latest" target="_blank" rel="noopener noreferrer"><svg><use href="#icon-download"/></svg> Download for Windows</a>
@@ -199,6 +208,7 @@
           <img src="assets/danksy-droid.png" class="hero-droid" alt="Danksy's custom red-and-silver DroidOps character" fetchpriority="high" width="1200" height="1400">
           <div class="hud hud-one" aria-hidden="true"><small>Droid Watch</small><strong>45 <em>COMBOS</em></strong></div>
           <div class="hud hud-two" aria-hidden="true"><small>Creator edition</small><strong>DANKSY <em>// 01</em></strong></div>
+          <div class="pc-signal" aria-label="PC only — Windows 10 and 11"><strong>PC ONLY</strong><small>WINDOWS 10 / 11</small></div>
         </div>
       </div>
     </section>
@@ -439,8 +449,8 @@
           <figure class="feature-screenshot"><figcaption><h3>Main dashboard</h3><p>The main dashboard provides SRB Path/Fusion, Auto Scrap, Credit Target, Timers/Alerts and CB-23 Loop. The Droid Watch Info footer shows live watch status.</p></figcaption>
             <img width="2160" height="1560" src="assets/droidops-1.0.69/dashboard.png" alt="DroidOps 1.0.69 screenshot: Main dashboard" loading="lazy" decoding="async">
           </figure>
-          <figure class="gallery-item">
-            <figcaption><strong>SRB Path/Fusion</strong> · Open any of the six cycle paths or the Fusion Recipe Guide.</figcaption>
+          <figure class="feature-screenshot">
+            <figcaption><h3>SRB Path/Fusion</h3><p>Open any of the six cycle paths or the Fusion Recipe Guide.</p></figcaption>
             <img width="1040" height="668" src="assets/droidops-1.0.70/srb-menu.png" alt="DroidOps 1.0.70 SRB Path/Fusion menu" loading="lazy" decoding="async">
           </figure>
           <figure class="feature-screenshot"><figcaption><h3>Timers/Alerts</h3><p>Switch any of the four tools directly on or off. Click the row to open settings.</p></figcaption>
@@ -494,7 +504,7 @@
         <div class="faq-grid">
           <details class="faq-item reveal"><summary>What is Droid Tycoon - DroidOps by Danksy?</summary><p>DroidOps is a free, community-made, Windows PC-only companion application for Fortnite Creative's Droid Tycoon. It brings Droid Watch rarity alerts, Credit Target, Auto Scrap controls and CB-23 mission-cycle tools together in one interface.</p></details>
           <details class="faq-item reveal"><summary>How does Droid Watch work?</summary><p>Choose the droid variants and rarity combinations you want to monitor. Droid Watch checks the selected on-screen notification area and can play an alert when it recognises a match. Courtney voices the alerts. Keep the notification area visible; an optional warning plays once when it is hidden. Recognition can be affected by screen layout, visibility and game changes. See the <a href="droid-tycoon-rarity-alerts.html">Droid Tycoon rarity alerts guide for PC</a>.</p></details>
-          <details class="faq-item reveal"><summary>Is DroidOps an auto clicker?</summary><p>Droid Watch reads on-screen droid notifications and plays an alert without sending game inputs. Auto Scrap is a separate feature that repeats a controller input rather than clicking the mouse. Epic does not endorse DroidOps. See the <a href="https://legal.epicgames.com/epicgames/tos?eulaKey=epicgames_tos_EU">Epic Games Terms of Service</a> before using gameplay automation.</p></details>
+          <details class="faq-item reveal"><summary>How does DroidOps interact with the game?</summary><p>DroidOps operates externally as a Windows PC companion application, using screen recognition, timers and configurable standard controller inputs. It does not inject code into Fortnite, modify game files or memory, alter server-side values, or manipulate the game’s underlying mechanics. Use is subject to <a href="https://legal.epicgames.com/epicgames/tos?eulaKey=epicgames_tos_EU">Epic Games’ rules regarding automation</a>.</p></details>
           <details class="faq-item reveal"><summary>What does Credit Target do?</summary><p>It reads the visible credit balance and lets you enter a goal in credits, K, M, B, T, Qa or Qt. It only requests a forced Windows shutdown if you arm that option and either the reading keeps meeting the target or a return to the Droid Tycoon lobby is verified, without cancelling the 60-second warning. Save your work before arming, as open apps can close without saving.</p></details>
         <details class="faq-item reveal"><summary>Where can I download DroidOps for Windows?</summary><p>Use the <a class="release-link" href="https://github.com/Dava2k7/Droid-Tycoon-DroidOps/releases/latest">DroidOps GitHub releases page</a>. Under Assets, choose the Windows Setup .exe rather than a source-code ZIP. Read the release notes before installing.</p></details>
           <details class="faq-item reveal"><summary>Is DroidOps an official Fortnite or Droid Tycoon tool?</summary><p>No. DroidOps is an independent fan-made companion project by Danksy. It is not affiliated with Epic Games, Fortnite or the creators of Droid Tycoon. Check game rules before using automation features.</p></details>
@@ -502,7 +512,7 @@
       </div>
     </section>
     <section class="release-section" id="download" aria-labelledby="download-title"><div class="container">
-      <div class="release-panel reveal"><div><span class="eyebrow">Ready when you are</span><h2 id="download-title">Your next session.<br><span style="color:#ff4262">Upgraded.</span></h2><p>Try Droid Tycoon - Droidops by Danksy. Download the Windows installer from GitHub, browse the source or report an issue to help improve the project.</p></div>
+      <div class="release-panel reveal"><div><span class="eyebrow">Ready when you are</span><h2 id="download-title">Your next session.<br><span style="color:#ff4262">Upgraded.</span></h2><p>Try Droid Tycoon - Droidops by Danksy. A Windows PC companion with screen-based alerts, timers and standard controller automation. It does not modify game files or the game’s underlying mechanics. Download the Windows installer from GitHub, browse the source or report an issue to help improve the project.</p></div>
       <div class="release-actions"><a class="btn btn-primary release-link" href="https://github.com/Dava2k7/Droid-Tycoon-DroidOps/releases/latest" target="_blank" rel="noopener noreferrer"><svg><use href="#icon-download"/></svg> Get latest version</a><a class="btn btn-outline repo-link" href="https://github.com/Dava2k7/Droid-Tycoon-DroidOps" target="_blank" rel="noopener noreferrer"><svg><use href="#icon-github"/></svg> View on GitHub</a><span class="release-hint">Free community project · Windows PC only</span></div></div>
     </div></section>
   </main>
