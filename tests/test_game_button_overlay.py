@@ -808,7 +808,7 @@ def test_read_only_status_boxes_follow_real_state_and_scale():
                 for box in list(boxes.values())[1:]:
                     assert box.width() >= boxes["watch"].width()
                     assert box.height() >= round(19 * scale / 100)
-                    assert box.value.fontMetrics().height() <= box.value.height()
+                    assert box.value.rendered_text_size()[1] <= box.value.height()
                 assert boxes["watch"].height() == round(24 * scale / 100)
                 assert (
                     boxes["watch"].y() - overlay.dock.buttons["stop_btn"].geometry().bottom()
@@ -829,8 +829,7 @@ def test_read_only_status_boxes_follow_real_state_and_scale():
                 )
                 assert boxes["rebirth"].geometry().bottom() < overlay.dock.height()
                 assert all(
-                    b.title.fontMetrics().horizontalAdvance(b.title.text()) <= b.title.width()
-                    for b in boxes.values()
+                    b.title.rendered_text_size()[0] <= b.title.width() for b in boxes.values()
                 )
         finally:
             overlay.close()
@@ -852,12 +851,14 @@ def test_status_fonts_override_real_dashboard_global_stylesheet():
                 app.processEvents()
                 for box in overlay.dock.status_boxes.values():
                     assert box.title.font().pixelSize() <= round(9 * scale / 100)
-                    assert box.value.font().pixelSize() <= round(8 * scale / 100)
-                    assert (
-                        box.title.fontMetrics().horizontalAdvance(box.title.text())
-                        <= box.title.width()
-                    )
-                    assert box.value.fontMetrics().horizontalAdvance("OFF") <= box.value.width()
+                    assert box.value.font().pixelSize() <= round(8.5 * scale / 100)
+                    for label in (box.title, box.value):
+                        assert box.rect().contains(label.geometry())
+                        width, height = label.rendered_text_size()
+                        assert 0 < width <= label.width()
+                        assert 0 < height <= label.height()
+                    # Exercise actual painting with the global stylesheet.
+                    assert not box.grab().isNull()
                     if box.stacked:
                         assert box.value.font().pixelSize() < box.title.font().pixelSize()
     finally:
@@ -865,3 +866,25 @@ def test_status_fonts_override_real_dashboard_global_stylesheet():
         main.close()
         app.setStyleSheet(previous)
         app.processEvents()
+
+
+def test_status_label_fits_oversized_native_font():
+    from droidops.game_button_overlay import FittedStatusLabel
+    from PySide6.QtGui import QFont
+
+    app = QApplication.instance() or QApplication([])
+    label = FittedStatusLabel("WORLD MISSION TIMER", "WORLD MISSION TIMER")
+    label.setFixedSize(62, 14)
+    font = QFont("Segoe UI")
+    font.setPixelSize(36)
+    label.setFont(font)
+    label.show()
+    app.processEvents()
+    try:
+        assert label.fontMetrics().horizontalAdvance(label.text()) > label.width()
+        width, height = label.rendered_text_size()
+        assert 0 < width < label.width()
+        assert 0 < height <= label.height()
+        assert not label.grab().isNull()
+    finally:
+        label.close()

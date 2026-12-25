@@ -9,9 +9,9 @@ from ctypes import wintypes
 import os
 import weakref
 
-from PySide6.QtCore import QObject, QEvent, QTimer, Qt, QSignalBlocker, Signal
+from PySide6.QtCore import QObject, QEvent, QTimer, Qt, QSignalBlocker, Signal, QRectF, QPointF
 from .checkbox_style import alert_checkbox_style
-from PySide6.QtGui import QFont, QFontMetrics
+from PySide6.QtGui import QFont, QFontMetricsF, QPainter, QColor
 
 from PySide6.QtWidgets import (
     QApplication,
@@ -276,6 +276,65 @@ STATUS_BOXES = (
 )
 
 
+class FittedStatusLabel(QLabel):
+    """Draw the font at its requested visual size even on Windows font fallbacks.
+
+    Qt on some Windows systems substitutes a larger minimum glyph size for tiny
+    fonts. Measuring the actual render font on the widget and fitting it with
+    the painter transform prevents clipping while preserving native antialiasing.
+    The longest reference label keeps every timer title at the same size.
+    """
+
+    def __init__(self, text, reference=None):
+        super().__init__(text)
+        self.reference = reference
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
+
+    def _fitted_text(self):
+        # Use a vector font large enough to avoid native small-size substitution.
+        requested = max(1, self.font().pixelSize())
+        font = QFont("Segoe UI")
+        font.setBold(True)
+        font.setPixelSize(max(18, requested * 3))
+        metrics = QFontMetricsF(font, self)
+        width = max(
+            1.0,
+            metrics.horizontalAdvance(self.text()),
+            metrics.horizontalAdvance(self.reference or self.text()),
+        )
+        height = max(1.0, metrics.height())
+        rect = QRectF(self.contentsRect())
+        scale = min(
+            requested / font.pixelSize(),
+            max(0.0, rect.width() - 1) / width,
+            max(0.0, rect.height()) / height,
+        )
+        return font, metrics, rect, scale
+
+    def rendered_text_size(self):
+        _, metrics, _, scale = self._fitted_text()
+        return metrics.horizontalAdvance(self.text()) * scale, metrics.height() * scale
+
+    def paintEvent(self, event):
+        font, metrics, rect, scale = self._fitted_text()
+        if scale <= 0:
+            return
+        width = metrics.horizontalAdvance(self.text()) * scale
+        height = metrics.height() * scale
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.TextAntialiasing, True)
+        painter.setPen(QColor("#fff3f5"))
+        painter.setFont(font)
+        x = rect.x()
+        if self.alignment() & Qt.AlignmentFlag.AlignHCenter:
+            x += (rect.width() - width) / 2
+        y = rect.y() + (rect.height() - height) / 2
+        painter.translate(x, y)
+        painter.scale(scale, scale)
+        painter.drawText(QPointF(0, metrics.ascent()), self.text())
+        painter.end()
+
+
 class OverlayStatusBox(QFrame):
     """Read-only compact badge, matching the dashboard footer styling."""
 
@@ -288,17 +347,16 @@ class OverlayStatusBox(QFrame):
         self.base_height = 24 if stacked else 19
         self.state = None
         self.name = title
-        self.title = QLabel(title)
-        self.value = QLabel("OFF")
+        self.title = FittedStatusLabel(title, None if stacked else "WORLD MISSION TIMER")
+        self.value = FittedStatusLabel("OFF", "DELAYED" if stacked else "OFF")
         self.title.setAlignment(
             Qt.AlignmentFlag.AlignCenter
             if stacked
             else Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
         )
         self.value.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        layout = QVBoxLayout(self) if stacked else QHBoxLayout(self)
-        layout.addWidget(self.title, 1)
-        layout.addWidget(self.value)
+        self.title.setParent(self)
+        self.value.setParent(self)
         self.setStyleSheet(
             "QFrame#overlayStatusBox {background:rgba(80,35,49,190); border:1px solid rgba(239,97,123,205); border-radius:5px;}"
             "QLabel {background:transparent; border:none; color:#fff3f5;}"
@@ -314,8 +372,11 @@ class OverlayStatusBox(QFrame):
         self.setFixedSize(width, height)
         margin = max(2, round(4 * f))
         spacing = max(1, round(f))
-        self.layout().setContentsMargins(margin, 1, margin, 1)
-        self.layout().setSpacing(spacing)
+        # Fixed child geometry prevents the global stylesheet and native font
+        # size hints from pushing the status column outside its compact badge.
+        inset = margin + 1
+        inner_width = max(1, width - 2 * inset)
+        inner_height = max(1, height - 4)
         title_font = QFont("Segoe UI")
         title_font.setBold(True)
         title_font.setPixelSize(max(5, round((9 if self.stacked else 8.5) * f)))
@@ -325,15 +386,14 @@ class OverlayStatusBox(QFrame):
         if not self.stacked:
             # Reserve an identical, centred ON/OFF column for every timer.
             status_width = max(16, round(22 * f))
-            self.value.setFixedWidth(status_width)
-            text_width = width - 2 * margin - status_width - spacing - 2
-            longest = "WORLD MISSION TIMER"
-            while (
-                title_font.pixelSize() > 5
-                and QFontMetrics(title_font).horizontalAdvance(longest) > text_width
-            ):
-                title_font.setPixelSize(title_font.pixelSize() - 1)
-            value_font.setPixelSize(title_font.pixelSize())
+            title_width = max(1, inner_width - status_width - spacing)
+            self.title.setGeometry(inset, 2, title_width, inner_height)
+            self.value.setGeometry(inset + title_width + spacing, 2, status_width, inner_height)
+        else:
+            status_height = max(6, round(9 * f))
+            title_height = max(1, inner_height - status_height - spacing)
+            self.title.setGeometry(inset, 2, inner_width, title_height)
+            self.value.setGeometry(inset, 2 + title_height + spacing, inner_width, status_height)
         # Explicit local stylesheet sizes are needed because the full DroidOps
         # stylesheet globally sets QWidget fonts to 14px. setFont alone loses
         # to that stylesheet, so the status labels would be cut off in the app.
@@ -344,7 +404,8 @@ class OverlayStatusBox(QFrame):
                 "background:transparent; border:none; color:#fff3f5;"
             )
             label.ensurePolished()
-        self.layout().activate()
+        self.title.update()
+        self.value.update()
 
     def set_state(self, state):
         if state == self.state:
