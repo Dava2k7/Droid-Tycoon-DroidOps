@@ -1,5 +1,5 @@
 import pytest
-from PySide6.QtCore import QCoreApplication, QEvent, QSettings, QSize, Qt, QTimer
+from PySide6.QtCore import QCoreApplication, QEvent, QSettings, QSize, Qt, QTimer, QRect, QPointF
 from PySide6.QtWidgets import QApplication, QDialog, QCheckBox, QScrollArea
 from ui_support import load_view
 import sys
@@ -22,6 +22,9 @@ def window(qt, tmp_path, monkeypatch):
     monkeypatch.setattr(view, "QSettings", lambda *args: settings)
     poll_impl = view.Clicker.poll_hotkey
     monkeypatch.setattr(view.Clicker, "poll_hotkey", lambda self: None)
+    monkeypatch.setattr(
+        view.Clicker, "dashboard_available_geometry", lambda self: QRect(0, 0, 1920, 1040)
+    )
     qt.setStyleSheet(view.STYLE)
     window = view.Clicker()
     window._test_poll_impl = poll_impl
@@ -47,6 +50,74 @@ def test_window_is_fixed_and_frame_controls_fit(window, qt):
         assert controls.rect().contains(button.geometry())
         if button.action == "max":
             assert not button.isEnabled()
+
+
+def test_dashboard_adapts_to_resolutions_without_losing_live_widgets(window, qt):
+    root = window.dashboard_root
+    overlay_button = window.overlay_btn
+    interval = window.interval
+    interval.setValue(725)
+    areas = (
+        (1280, 680, 1),
+        (1280, 680, 1.5),
+        (640, 340, 2),
+        (1536, 824, 1.25),
+        (1920, 1040, 1),
+        (2560, 1400, 1),
+        (1920, 1040, 2),
+        (3840, 2120, 1),
+    )
+    for width, height, dpr in areas:
+        # Test a secondary monitor left of the primary, and varied logical DPI.
+        area = QRect(-width, 30, width, height)
+        window.fit_dashboard_to_rect(area, dpr)
+        qt.processEvents()
+        assert area.contains(window.geometry())
+        assert window.dashboard_root is root
+        assert window.overlay_btn is overlay_button
+        assert window.interval is interval and interval.value() == 725
+        if width >= 1080 and height >= 780:
+            assert window.size() == QSize(1080, 780)
+            assert window.centralWidget() is root
+            assert window._dashboard_view is None
+        else:
+            view = window._dashboard_view
+            assert view is not None and window.centralWidget() is view
+            assert root.size() == QSize(1080, 780)
+            assert view.transform().m11() < 1
+            assert view.horizontalScrollBar().maximum() == 0
+            assert view.verticalScrollBar().maximum() == 0
+            assert not window.grab().isNull()
+    # A physically very small desktop keeps readable controls with scrollbars.
+    window.fit_dashboard_to_rect(QRect(0, 0, 640, 340), 1)
+    qt.processEvents()
+    assert window._dashboard_view.verticalScrollBar().maximum() > 0
+    window.fit_dashboard_to_rect(QRect(0, 0, 1920, 1040), 1)
+    qt.processEvents()
+    assert window.centralWidget() is root
+
+
+def test_adaptive_dashboard_routes_real_clicks_and_returns_to_native_layout(window, qt):
+    from PySide6.QtTest import QTest
+
+    # On a short screen, click the actual footer button through the scaled
+    # graphics viewport; it must open its original independent settings dialog.
+    window.fit_dashboard_to_rect(QRect(0, 0, 1280, 680), 1)
+    qt.processEvents()
+    root, view, proxy = window.dashboard_root, window._dashboard_view, window._dashboard_proxy
+    point = window.overlay_btn.mapTo(root, window.overlay_btn.rect().center())
+    target = view.mapFromScene(proxy.mapToScene(QPointF(point)))
+    QTest.mouseClick(
+        view.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, target
+    )
+    qt.processEvents()
+    dialog = window.game_buttons.settings_dialog
+    assert dialog is not None and dialog.isVisible()
+    dialog.close()
+    # Return to the full-size screen without recreating dashboard controls.
+    window.fit_dashboard_to_rect(QRect(0, 0, 1920, 1040), 1)
+    qt.processEvents()
+    assert window.centralWidget() is root and window.overlay_btn.window() is window
 
 
 def test_footer_has_clearance_and_credit_is_centred(window):

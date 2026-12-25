@@ -9,7 +9,17 @@ from ctypes import wintypes
 import os
 import weakref
 
-from PySide6.QtCore import QObject, QEvent, QTimer, Qt, QSignalBlocker, Signal, QRectF, QPointF
+from PySide6.QtCore import (
+    QObject,
+    QEvent,
+    QTimer,
+    Qt,
+    QSignalBlocker,
+    Signal,
+    QRectF,
+    QPointF,
+    QAbstractNativeEventFilter,
+)
 from .checkbox_style import alert_checkbox_style
 from PySide6.QtGui import QFont, QFontMetricsF, QPainter, QColor
 
@@ -46,6 +56,8 @@ QPushButton {
     border: 1px solid rgba(193, 121, 151, 170);
     border-radius: 6px;
     font: bold 12px 'Segoe UI';
+    min-width: 0px;
+    min-height: 0px;
     color: #fff5f9;
     padding: 5px 9px;
 }
@@ -124,6 +136,115 @@ def place_native(widget, position=None, topmost=True):
 def alt_tab_style(style):
     """An independent task-switch window, not a hidden tool or no-activate window."""
     return (style | 0x00040000) & ~(0x00000080 | 0x08000000)
+
+
+def passthrough_style(style, enabled):
+    """Layered HWND passes native pointer hit tests without leaving Alt-Tab."""
+    return (style | 0x00000020) if enabled else (style & ~0x00000020)
+
+
+def set_native_passthrough(widget, enabled):
+    if os.name != "nt":
+        return True
+    try:
+        user32 = ctypes.windll.user32
+        hwnd = int(widget.winId())
+        get_style = user32.GetWindowLongPtrW
+        get_style.argtypes = (wintypes.HWND, ctypes.c_int)
+        get_style.restype = ctypes.c_ssize_t
+        set_style = user32.SetWindowLongPtrW
+        set_style.argtypes = (wintypes.HWND, ctypes.c_int, ctypes.c_ssize_t)
+        set_style.restype = ctypes.c_ssize_t
+        current = get_style(hwnd, -20)
+        desired = passthrough_style(current, enabled)
+        if current != desired:
+            set_style(hwnd, -20, desired)
+            set_pos = user32.SetWindowPos
+            set_pos.argtypes = (
+                wintypes.HWND,
+                wintypes.HWND,
+                ctypes.c_int,
+                ctypes.c_int,
+                ctypes.c_int,
+                ctypes.c_int,
+                wintypes.UINT,
+            )
+            set_pos.restype = wintypes.BOOL
+            # No movement, sizing, activation or Z-order changes.
+            set_pos(hwnd, 0, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020)
+        return bool(get_style(hwnd, -20) & 0x00000020) == bool(enabled)
+    except (AttributeError, OSError):
+        return False
+
+
+FOCUS_HOTKEY_ID = 0x4707
+VK_F7 = 0x76
+WM_HOTKEY = 0x0312
+
+
+def register_focus_hotkey():
+    """Reserve F7 only while Fortnite or its overlay has focus."""
+    if os.name != "nt":
+        return False
+    try:
+        register = ctypes.windll.user32.RegisterHotKey
+        register.argtypes = (wintypes.HWND, ctypes.c_int, wintypes.UINT, wintypes.UINT)
+        register.restype = wintypes.BOOL
+        # Thread message, no repeat while held.
+        return bool(register(None, FOCUS_HOTKEY_ID, 0x4000, VK_F7))
+    except (AttributeError, OSError):
+        return False
+
+
+def unregister_focus_hotkey():
+    if os.name == "nt":
+        try:
+            unregister = ctypes.windll.user32.UnregisterHotKey
+            unregister.argtypes = (wintypes.HWND, ctypes.c_int)
+            unregister.restype = wintypes.BOOL
+            unregister(None, FOCUS_HOTKEY_ID)
+        except (AttributeError, OSError):
+            pass
+
+
+def request_window_focus(hwnd):
+    """Request native focus only in response to the user's F7 hotkey."""
+    if not hwnd or os.name != "nt":
+        return False
+    try:
+        user32 = ctypes.windll.user32
+        request = user32.SetForegroundWindow
+        request.argtypes = (wintypes.HWND,)
+        request.restype = wintypes.BOOL
+        get = user32.GetForegroundWindow
+        get.restype = wintypes.HWND
+        request(int(hwnd))
+        return get() == int(hwnd)
+    except (AttributeError, OSError):
+        return False
+
+
+class OverlayHotkeyFilter(QAbstractNativeEventFilter):
+    def __init__(self, controller):
+        super().__init__()
+        self.controller = weakref.ref(controller)
+
+    def nativeEventFilter(self, event_type, message):
+        if os.name != "nt" or bytes(event_type) not in (
+            b"windows_generic_MSG",
+            b"windows_dispatcher_MSG",
+        ):
+            return False, 0
+        try:
+            msg = wintypes.MSG.from_address(int(message))
+            if msg.message == WM_HOTKEY and msg.wParam == FOCUS_HOTKEY_ID:
+                controller = self.controller()
+                if controller is not None and controller.hotkey_registered:
+                    controller.toggle_focus_shortcut()
+                    return True, 0
+        except (AttributeError, TypeError, ValueError, OSError):
+            pass
+        return False, 0
 
 
 def ensure_alt_tab_window(widget):
@@ -335,6 +456,51 @@ class FittedStatusLabel(QLabel):
         painter.end()
 
 
+class OverlayFocusHint(QWidget):
+    """Two-line, noninteractive reminder above the first overlay control."""
+
+    base_height = 27
+
+    def __init__(self):
+        super().__init__()
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.press = FittedStatusLabel("Press")
+        self.keys = FittedStatusLabel("F7 or Alt-Tab in/out")
+        for label in (self.press, self.keys):
+            label.setParent(self)
+            label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.setAccessibleName("Press F7 or Alt-Tab to use DroidOps Overlays")
+        self.fit(100)
+
+    def fit(self, scale):
+        f = scale / 100
+        width = max(70, round(142 * f))
+        height = max(15, round(self.base_height * f))
+        self.setFixedSize(width, height)
+        split = max(6, round(height * 0.48))
+        self.press.setGeometry(0, 0, width, split)
+        self.keys.setGeometry(0, split, width, height - split)
+        for label, size in ((self.press, 10), (self.keys, 10)):
+            font = QFont("Segoe UI")
+            font.setBold(True)
+            font.setPixelSize(max(5, round(size * f)))
+            label.setFont(font)
+            label.setStyleSheet(
+                f"font-family:'Segoe UI';font-size:{font.pixelSize()}px;font-weight:700;"
+                "background:transparent;border:none;color:#fff3f5;"
+            )
+            label.ensurePolished()
+            label.update()
+
+    def set_shortcut_available(self, available):
+        # The normal reminder stays exactly as requested. If F7 is reserved
+        # by something else, show the working fallback instead of lying.
+        text = "F7 or Alt-Tab in/out" if available else "Alt-Tab in/out"
+        if self.keys.text() != text:
+            self.keys.setText(text)
+
+
 class OverlayStatusBox(QFrame):
     """Read-only compact badge, matching the dashboard footer styling."""
 
@@ -440,6 +606,7 @@ class GameButtonDock(QWidget):
         self.active_buttons = set()
         self.auto_scrap_running = False
         self.auto_scrap_stopping = False
+        self.mouse_passthrough = False
         self.sources = sources
         self.locked = True
         self.horizontal = 1000
@@ -449,6 +616,8 @@ class GameButtonDock(QWidget):
         self.drag = None
         self.drag_button = None
         self.last_bounds = None
+        self.focus_hint = OverlayFocusHint()
+        layout.addWidget(self.focus_hint, 0, Qt.AlignmentFlag.AlignHCenter)
         for name, title in BUTTONS:
             if name not in sources:
                 continue
@@ -485,9 +654,10 @@ class GameButtonDock(QWidget):
             self.sync()
 
     def _fit(self, bounds):
-        count = len(self.buttons) + len(self.status_boxes)
+        count = len(self.buttons) + len(self.status_boxes) + 1
         base_h = (
-            len(self.buttons) * 35
+            self.focus_hint.base_height
+            + len(self.buttons) * 35
             + sum(box.base_height for box in self.status_boxes.values())
             + max(0, count - 1) * 6
             + 6
@@ -512,8 +682,12 @@ class GameButtonDock(QWidget):
         )
         self.layout().invalidate()
         for button in self.buttons.values():
-            button.setFixedSize(max(70, round(142 * f)), max(20, round(35 * f)))
             button.setStyleSheet(style)
+            # Apply the local CSS before fixing dimensions; the main dashboard
+            # has a global minimum height which otherwise wins at small scales.
+            button.ensurePolished()
+            button.setFixedSize(max(70, round(142 * f)), max(20, round(35 * f)))
+        self.focus_hint.fit(scale)
         for box in self.status_boxes.values():
             box.fit(scale)
         self.layout().activate()
@@ -526,9 +700,20 @@ class GameButtonDock(QWidget):
         self.drag_button = None
         self.drag = None
 
+    def set_mouse_passthrough(self, enabled):
+        enabled = bool(enabled)
+        if enabled != self.mouse_passthrough:
+            self.mouse_passthrough = enabled
+            if enabled:
+                self._end_drag()
+            self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, enabled)
+            if self.isVisible():
+                set_native_passthrough(self, enabled)
+
     def showEvent(self, event):
         super().showEvent(event)
         ensure_alt_tab_window(self)
+        set_native_passthrough(self, self.mouse_passthrough)
 
     def hideEvent(self, event):
         self._end_drag()
@@ -713,9 +898,19 @@ class GameButtonOverlay(QObject):
         self.timer = QTimer(self)
         self.timer.setInterval(250)
         self.timer.timeout.connect(self.update)
+        # Fast foreground-only check, separate from the slower capture and
+        # geometry polling. Does not inject input or activate a window.
+        self.focus_timer = QTimer(self)
+        self.focus_timer.setInterval(40)
+        self.focus_timer.timeout.connect(self._update_pointer_access)
+        self.hotkey_registered = False
+        self._hotkey_attempted = False
+        self.hotkey_filter = OverlayHotkeyFilter(self) if start else None
         QApplication.instance().installEventFilter(self)
         if start:
+            QApplication.instance().installNativeEventFilter(self.hotkey_filter)
             self.timer.start()
+            self.focus_timer.start()
 
     def _save(self):
         if self.settings is not None:
@@ -907,7 +1102,9 @@ class GameButtonOverlay(QObject):
     def invoke(self, name):
         source = self.dock.sources.get(name)
         if (
-            not self.locked
+            self.foreground_game()
+            or self.dock.mouse_passthrough
+            or not self.locked
             or not self.enabled
             or source is None
             or QApplication.activeModalWidget() is not None
@@ -1035,9 +1232,65 @@ class GameButtonOverlay(QObject):
         )
         self.dock.set_active(selected)
 
+    def _sync_focus_hotkey(self, game):
+        if self.hotkey_filter is None or os.name != "nt":
+            return
+        dock_active = self.dock.isVisible() and self.foreground_handle() == int(self.dock.winId())
+        wanted = (
+            self.enabled
+            and self.dock.isVisible()
+            and bool(game or dock_active or self._panel_foreground())
+            and QApplication.activeModalWidget() is None
+        )
+        if wanted and not self._hotkey_attempted:
+            self._hotkey_attempted = True
+            self.hotkey_registered = register_focus_hotkey()
+            self.dock.focus_hint.set_shortcut_available(self.hotkey_registered)
+        elif not wanted:
+            if self.hotkey_registered:
+                unregister_focus_hotkey()
+            self.hotkey_registered = False
+            self._hotkey_attempted = False
+
+    def toggle_focus_shortcut(self):
+        """Switch only between an actual Fortnite window and its overlay."""
+        if (
+            not self.enabled
+            or not self.dock.isVisible()
+            or QApplication.activeModalWidget() is not None
+        ):
+            return False
+        game = self.foreground_game()
+        if game:
+            if self._valid_bounds(game) is None:
+                return False
+            self.game = game
+            self.dock.set_mouse_passthrough(False)
+            success = request_window_focus(int(self.dock.winId()))
+            self._update_pointer_access()
+            return success
+        dock_active = self.foreground_handle() == int(self.dock.winId())
+        if (dock_active or self._panel_foreground()) and self._valid_bounds(self.game):
+            success = request_window_focus(self.game)
+            if success:
+                # Dismiss overlay-owned controls, retaining an armed credit
+                # target exactly as switching overlay buttons does.
+                self._close_panels()
+            self._update_pointer_access()
+            return success
+        return False
+
+    def _update_pointer_access(self):
+        # A click over the layered strip belongs to Fortnite while its window
+        # is active. F7 or Alt-Tab to DroidOps Overlays to interact.
+        game = self.foreground_game()
+        self.dock.set_mouse_passthrough(bool(game))
+        self._sync_focus_hotkey(game)
+        return game
+
     def update(self):
         self._update_active()
-        game = self.foreground_game()
+        game = self._update_pointer_access()
         if game:
             self.game = game
         bounds = self._valid_bounds(self.game)
@@ -1080,6 +1333,7 @@ class GameButtonOverlay(QObject):
                 self.dock.hide()
         else:
             self.dock.hide()
+        self._sync_focus_hotkey(game)
         for window in tuple(self.windows):
             try:
                 if not window.isVisible():
@@ -1097,6 +1351,13 @@ class GameButtonOverlay(QObject):
 
     def close(self):
         self.timer.stop()
+        self.focus_timer.stop()
+        if self.hotkey_registered:
+            unregister_focus_hotkey()
+            self.hotkey_registered = False
+        if self.hotkey_filter is not None:
+            QApplication.instance().removeNativeEventFilter(self.hotkey_filter)
+            self.hotkey_filter = None
         for name, source in self.dock.sources.items():
             if name not in ("start_btn", "stop_btn"):
                 try:

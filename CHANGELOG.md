@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.70
+
+- F7 or Alt-Tab switches between gameplay and interactive overlay controls; the overlay is click-through while the game has focus.
+- Adaptive dashboard and overlay scaling for smaller displays and differing DPI.
+- Cautious hotbar-based pickaxe recovery for the default Right Trigger Auto Scrap loop and default Xbox Y control.
+
 ## 1.0.69
 
 - Adjustable translucent in-game quick-access overlays with adjacent pop-ups and red active states.

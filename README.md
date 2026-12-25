@@ -4,7 +4,7 @@
 
 DroidOps is my Windows companion app for Droid Tycoon. It brings Droid Watch rarity alerts, Drop Timers, Credit Target, Auto Scrap and the CB-23 mission loop into one desktop window.
 
-**Current version: 1.0.69 · Work In Progress · MIT open source**
+**Current version: 1.0.70 · Work In Progress · MIT open source**
 
 ![Danksy DroidOps 1.0.69 dashboard with the SRB Path/Fusion button and live Droid Watch status](docs/assets/droidops-1.0.69/dashboard.png)
 
@@ -16,7 +16,21 @@ DroidOps is my Windows companion app for Droid Tycoon. It brings Droid Watch rar
 
 If DroidOps has been useful to you, you’re welcome to buy me a pint. Completely optional — DroidOps stays free. Cheers!
 
-## New in 1.0.69
+## Meet the creator
+
+If you like my software and would like a chance to meet the man behind the DroidOps companion app, add me on Epic Games: **亗DムNKラY亗**. [Copy my Epic name on the website](https://dava2k7.github.io/Droid-Tycoon-DroidOps/#meet-danksy).
+
+## New in 1.0.70
+
+- **F7 overlay access:** switch between the game and the overlay without needing Alt-Tab. Gameplay clicks pass through the overlay while Fortnite has focus.
+- **Adaptive window scaling:** the dashboard and overlay controls fit smaller displays and different DPI settings.
+- **Auto Scrap pickaxe recovery:** checks the visible hotbar during Right Trigger Auto Scrap. If the default Xbox Y mapping is in use, it can restore a previously selected pickaxe after a confirmed switch to another slot. Custom bindings may behave differently.
+
+![DroidOps 1.0.70 overlay](docs/assets/droidops-1.0.70/in-game-buttons.png)
+
+![DroidOps compact dashboard](docs/assets/droidops-1.0.70/compact-dashboard.png)
+
+## Overlays and lobby protection
 
 **In-game button overlays:** Open the app's controls alongside Fortnite without bringing the main dashboard forward. Use **Overlays** to enable, resize, position and lock the translucent buttons. Active controls turn red; pop-ups open beside the buttons.
 
@@ -28,7 +42,7 @@ If DroidOps has been useful to you, you’re welcome to buy me a pint. Completel
 
 ## Download and install
 
-Open this repository's **Releases** section and download **Danksy_DroidOps_1.0.69_Windows_Setup.exe** from the release assets. Run it, follow Setup, and restart Windows if prompted. Then open DroidOps from the desktop or Start menu.
+Open this repository's **Releases** section and download **Danksy_DroidOps_1.0.70_Windows_Setup.exe** from the release assets. Run it, follow Setup, and restart Windows if prompted. Then open DroidOps from the desktop or Start menu.
 
 Setup includes its own Python runtime, application libraries, OCR models, voices, alarms and artwork. It installs the bundled ViGEmBus virtual Xbox controller driver if it is missing. You do not need to install Python, run a BAT file or download dependencies separately to use the installed app.
 
@@ -46,7 +60,7 @@ GitHub's **Source code** downloads are for the source project. Choose the **Wind
 - **CB-23 Loop:** run the saved mission sequence, with adjustable camera timing and a separate left-turn test.
 - **SRB Path/Fusion:** browse six cycle paths and the fusion recipe guide in independent windows with fit, zoom and drag-to-pan controls.
 - **Session history:** see the alerts detected since opening the app.
-- **Compact interface:** a fixed window, personalised droid artwork and clear access to the main controls.
+- **Compact interface:** an adaptive window, personalised droid artwork and clear access to the main controls.
 
 ## Hear the alert voices
 
@@ -54,7 +68,7 @@ GitHub's **Source code** downloads are for the source project. Choose the **Wind
 
 ## Screenshots
 
-All feature screenshots are refreshed from 1.0.69. Actual Qt interface, rendered in an isolated test environment with no game running. Windows fonts and window borders may differ.
+Unchanged feature screenshots are from 1.0.69; new overlay and compact dashboard previews are shown above. Actual Qt interface, rendered in an isolated test environment with no game running. Windows fonts and window borders may differ.
 
 ### In-game Overlays
 

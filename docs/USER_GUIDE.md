@@ -35,7 +35,7 @@ Save your work before choosing **Arm PC shutdown**. If the balance is already hi
 
 ## In-game Overlays
 
-Select **Overlays** in the app footer to enable the quick-access buttons, adjust their size, unlock and drag them into place, then lock the position. In windowed or borderless Fortnite, select **DroidOps Overlays** when Alt-Tabbing to use the buttons. Pop-ups open beside the overlay; buttons on the dashboard open their panels normally. Active controls appear red. Clicking Auto Scrap again stops that action without disarming Credit Target.
+Select **Overlays** in the app footer to enable the quick-access buttons, adjust their size, unlock and drag them into place, then lock the position. In windowed or borderless Fortnite, press **F7** to interact with the overlay and press it again to return to the game, or select **DroidOps Overlays** when Alt-Tabbing. The buttons remain click-through while Fortnite is focused. Pop-ups open beside the overlay; buttons on the dashboard open their panels normally. Active controls appear red. Clicking Auto Scrap again stops that action without disarming Credit Target.
 
 ## SRB Path/Fusion
 

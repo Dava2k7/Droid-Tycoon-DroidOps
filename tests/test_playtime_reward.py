@@ -53,7 +53,11 @@ class RewardTests(unittest.TestCase):
                 controller.stop_event.set()
 
         controller.pulse_once = pulse
-        with patch.object(view, "RewardNudge") as observer:
+        with (
+            patch.object(view, "RewardNudge") as observer,
+            patch.object(view, "PickaxeGuard") as guard,
+        ):
+            guard.return_value.consume.return_value = False
             observer.return_value.due.side_effect = enabled
             view.Clicker.loop(controller, "Right Trigger", 0.001, 0.0005)
             observer.return_value.close.assert_called_once()

@@ -52,6 +52,8 @@ from PySide6.QtWidgets import (
     QSizePolicy,
     QDialog,
     QFormLayout,
+    QGraphicsView,
+    QGraphicsScene,
 )
 
 if os.name != "nt":
@@ -63,6 +65,7 @@ from .droid_alert import DroidAlert, FortniteVisibility, client_area
 from .drop_overlay import DropTimers
 from .timer_menu import TimerMenu
 from .playtime_reward import RewardNudge
+from .pickaxe_guard import PickaxeGuard
 from .credit_dialog import CreditDialog
 from .game_button_overlay import GameButtonOverlay
 from .cb23_turn import run_right_stick_turn
@@ -1394,6 +1397,11 @@ class Clicker(QMainWindow):
         self.setWindowTitle("Droid Tycoon DroidOps")
         self.setWindowIcon(QIcon(str(resource("app.ico"))))
         self.setFixedSize(1080, 780)
+        self._dashboard_view = None
+        self._dashboard_scene = None
+        self._dashboard_proxy = None
+        self._dashboard_screen = None
+        self._dashboard_fit_key = None
         self.pad = None
         self.pad_lock = threading.Lock()
         self.stop_event = threading.Event()
@@ -1471,6 +1479,7 @@ class Clicker(QMainWindow):
     def build_ui(self):
         base = RootSurface()
         base.setObjectName("root")
+        self.dashboard_root = base
         self.setCentralWidget(base)
         outer = QVBoxLayout(base)
         self.outer_layout = outer
@@ -1862,7 +1871,7 @@ class Clicker(QMainWindow):
             )
 
     def apply_reference_layout(self):
-        """Keep the supplied compact layout at the fixed 1080 × 780 size."""
+        """Keep the supplied native dashboard layout at its reference size."""
         s = max(1.0, min(self.width() / 1200, self.height() / 780, 1.38))
         if getattr(self, "_layout_scale", None) == round(s, 2):
             return
@@ -2018,6 +2027,136 @@ class Clicker(QMainWindow):
                 f"QSpinBox {{ min-height: {control_min}px; font-size: {value_font}px; }}"
             )
 
+    def dashboard_available_geometry(self):
+        screen = self.screen() or QApplication.primaryScreen()
+        return screen.availableGeometry() if screen is not None else QRect(0, 0, 1920, 1080)
+
+    def _bind_dashboard_screen(self, screen):
+        if self._dashboard_screen is screen:
+            return
+        if self._dashboard_screen is not None:
+            try:
+                self._dashboard_screen.availableGeometryChanged.disconnect(
+                    self._schedule_dashboard_fit
+                )
+                self._dashboard_screen.logicalDotsPerInchChanged.disconnect(
+                    self._schedule_dashboard_fit
+                )
+            except (RuntimeError, TypeError):
+                pass
+        self._dashboard_screen = screen
+        if screen is not None:
+            screen.availableGeometryChanged.connect(self._schedule_dashboard_fit)
+            screen.logicalDotsPerInchChanged.connect(self._schedule_dashboard_fit)
+        self._schedule_dashboard_fit()
+
+    def _schedule_dashboard_fit(self, *_):
+        QTimer.singleShot(0, self._fit_dashboard_to_screen)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        if not hasattr(self, "dashboard_root"):
+            return
+        handle = self.windowHandle()
+        if handle is not None and not getattr(self, "_dashboard_screen_bound", False):
+            self._dashboard_screen_bound = True
+            handle.screenChanged.connect(self._bind_dashboard_screen)
+            self._bind_dashboard_screen(handle.screen())
+        self._fit_dashboard_to_screen()
+
+    def _fit_dashboard_to_screen(self):
+        if not hasattr(self, "dashboard_root") or self._manual_drag is not None:
+            return
+        area = self.dashboard_available_geometry()
+        self.fit_dashboard_to_rect(area)
+
+    def fit_dashboard_to_rect(self, area, dpr=None):
+        """Keep the normal dashboard intact; scale only on a smaller workspace.
+
+        The compact view renders the real Qt widgets rather than a screenshot.
+        Native controls, signal connections, and the independent dialogs remain
+        unchanged. On extremely small logical desktops, the canvas can scroll
+        rather than making the controls too small to read.
+        """
+        if area.width() <= 0 or area.height() <= 0:
+            return
+        base_w, base_h = 1080, 780
+        dpr = max(1.0, float(dpr if dpr is not None else self.devicePixelRatioF()))
+        if area.width() >= base_w and area.height() >= base_h:
+            scale, width, height = 1.0, base_w, base_h
+        else:
+            aw, ah = max(1, area.width() - 12), max(1, area.height() - 12)
+            scale = max(0.72 / dpr, math.floor(min(1.0, aw / base_w, ah / base_h) * 100) / 100)
+            width = min(aw, round(base_w * scale) + 2)
+            height = min(ah, round(base_h * scale) + 2)
+        key = (scale, width, height, area.x(), area.y(), area.width(), area.height())
+        if key == self._dashboard_fit_key:
+            return
+        self._dashboard_fit_key = key
+        root = self.dashboard_root
+        if scale >= 1.0:
+            if self._dashboard_view is not None:
+                view = self.takeCentralWidget()
+                # Unembed before disposing the scene so it cannot destroy the
+                # application's original controls or their live state.
+                self._dashboard_proxy.setWidget(None)
+                self._dashboard_scene.removeItem(self._dashboard_proxy)
+                self._dashboard_proxy = None
+                self._dashboard_scene = None
+                self._dashboard_view = None
+                root.setMinimumSize(0, 0)
+                root.setMaximumSize(16777215, 16777215)
+                self.setCentralWidget(root)
+                view.deleteLater()
+                root.show()
+        else:
+            if self._dashboard_view is None:
+                previous = self.takeCentralWidget()
+                if previous is not root:
+                    if previous is not None:
+                        self.setCentralWidget(previous)
+                    self._dashboard_fit_key = None
+                    return
+                root.setParent(None)
+                root.setFixedSize(base_w, base_h)
+                view = QGraphicsView(self)
+                view.setObjectName("compactDashboardView")
+                view.setFrameShape(QFrame.Shape.NoFrame)
+                view.setStyleSheet(
+                    "QGraphicsView { background: #171217; border: 0; }"
+                    "QScrollBar:vertical, QScrollBar:horizontal { background: #171217; border: 0; }"
+                    "QScrollBar::handle { background: #783649; border: 1px solid #aa5367; border-radius: 3px; }"
+                    "QScrollBar::add-line, QScrollBar::sub-line { width: 0px; height: 0px; }"
+                )
+                view.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+                view.setRenderHints(
+                    QPainter.RenderHint.Antialiasing
+                    | QPainter.RenderHint.SmoothPixmapTransform
+                    | QPainter.RenderHint.TextAntialiasing
+                )
+                scene = QGraphicsScene(view)
+                scene.setSceneRect(0, 0, base_w, base_h)
+                proxy = scene.addWidget(root)
+                proxy.setPos(0, 0)
+                view.setScene(scene)
+                self._dashboard_view, self._dashboard_scene, self._dashboard_proxy = (
+                    view,
+                    scene,
+                    proxy,
+                )
+                self.setCentralWidget(view)
+                root.show()
+            view = self._dashboard_view
+            view.resetTransform()
+            view.scale(scale, scale)
+            view.setSceneRect(0, 0, base_w, base_h)
+        self.setFixedSize(width, height)
+        position = self.pos()
+        x = max(area.left(), min(position.x(), area.right() - width + 1))
+        y = max(area.top(), min(position.y(), area.bottom() - height + 1))
+        if x != position.x() or y != position.y():
+            self.move(x, y)
+
     def resizeEvent(self, event):
         super().resizeEvent(event)
         if hasattr(self, "outer_layout") and hasattr(self, "footer_bar"):
@@ -2039,7 +2178,12 @@ class Clicker(QMainWindow):
         return Qt.Edge(0)  # The compact window cannot be resized.
 
     def eventFilter(self, obj, event):
-        if not isinstance(obj, QWidget) or not (obj is self or self.isAncestorOf(obj)):
+        root = getattr(self, "dashboard_root", None)
+        if not isinstance(obj, QWidget) or not (
+            obj is self
+            or self.isAncestorOf(obj)
+            or (root is not None and (obj is root or root.isAncestorOf(obj)))
+        ):
             return super().eventFilter(obj, event)
         kind = event.type()
         mouse = (
@@ -2059,6 +2203,7 @@ class Clicker(QMainWindow):
         elif kind == QEvent.Type.MouseButtonRelease:
             self._manual_drag = None
             self._manual_resize = None
+            self._schedule_dashboard_fit()
         elif event.button() == Qt.MouseButton.LeftButton:
             in_header = hasattr(self, "header") and (
                 obj is self.header or self.header.isAncestorOf(obj)
@@ -2583,9 +2728,29 @@ class Clicker(QMainWindow):
         next_tick = time.perf_counter()
         reason = "Stopped"
         reward = RewardNudge(is_fortnite_window)
+        # The default harvesting input is Right Trigger. Do not modify other
+        # user-selected input loops or CB-23/Test Input.
+        guard = PickaxeGuard(is_fortnite_window) if control == "Right Trigger" else None
         try:
             reward.start()
+            if guard is not None:
+                guard.start()
             while not self.stop_event.is_set():
+                if guard is not None and guard.consume(time.monotonic()):
+                    # Use the ordinary controller interface and release Y even
+                    # if F8 is pressed during the recovery. No repeat unless a
+                    # fresh visible pickaxe has re-armed the guard.
+                    with self.pad_lock:
+                        if self.stop_event.is_set():
+                            break
+                        try:
+                            self.press("Y")
+                            self.stop_event.wait(0.075)
+                        finally:
+                            self.release("Y")
+                    if self.stop_event.wait(0.20):
+                        break
+                    next_tick = time.perf_counter()
                 nudge = reward.due(time.monotonic(), NUDGE_INTERVAL)
                 self.pulse_once(control, duration, nudge=nudge)
                 if self.stop_event.is_set():
@@ -2604,6 +2769,8 @@ class Clicker(QMainWindow):
             self.events.error.emit(str(exc))
         finally:
             reward.close()
+            if guard is not None:
+                guard.close()
             try:
                 with self.pad_lock:
                     self.pad.reset()

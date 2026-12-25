@@ -28,6 +28,12 @@ def setup():
     return app, main, calls, overlay
 
 
+def activate_dock(overlay, calls):
+    calls.game = None
+    calls.foreground = int(overlay.dock.winId())
+    overlay.update()
+
+
 def test_dock_only_buttons_and_transparency():
     app, main, _, overlay = setup()
     try:
@@ -62,6 +68,10 @@ def test_only_explicit_click_routes_original_action_and_disabled_is_inactive():
             assert overlay.dock.isVisible()
             start.assert_not_called()
             stop.assert_not_called()
+            assert overlay.dock.mouse_passthrough
+            overlay.dock.buttons["start_btn"].click()
+            start.assert_not_called()
+            activate_dock(overlay, calls)
             overlay.dock.buttons["start_btn"].click()
             start.assert_called_once()
             overlay.dock.buttons["stop_btn"].click()
@@ -99,6 +109,7 @@ def test_overlay_opened_panel_and_nested_reference_follow_game_not_main_monitor(
     ):
         try:
             overlay.update()
+            activate_dock(overlay, calls)
             overlay.dock.buttons["credit_btn"].click()
             app.processEvents()
             assert main.credit_dialog in overlay.windows
@@ -214,6 +225,7 @@ def test_size_position_and_lock_saved_and_restored(tmp_path):
             controller.set_settings(locked=True)
             controller._moved(10, 10)
             assert controller.horizontal == 520
+            activate_dock(controller, calls)
             controller.dock.buttons["start_btn"].click()
             called.assert_called_once()
             controller.close()
@@ -380,6 +392,7 @@ def test_modeless_overlay_switch_closes_previous_and_keeps_dock_clickable():
     ):
         try:
             overlay.update()
+            activate_dock(overlay, calls)
             overlay.dock.buttons["drop_btn"].click()
             app.processEvents()
             assert first.isVisible() and QApplication.activeModalWidget() is None
@@ -428,6 +441,7 @@ def test_switching_away_from_armed_credit_hides_without_disarming():
     with patch("droidops.game_button_overlay.place_native", return_value=True):
         try:
             overlay.update()
+            activate_dock(overlay, calls)
             overlay.dock.buttons["credit_btn"].click()
             assert credit.isVisible()
             overlay.dock.buttons["drop_btn"].click()
@@ -502,6 +516,7 @@ def test_active_overlay_button_turns_red_and_clears_on_switch_close():
     with patch("droidops.game_button_overlay.place_native", return_value=True):
         try:
             overlay.update()
+            activate_dock(overlay, calls)
             overlay.dock.buttons["drop_btn"].click()
             assert overlay.dock.active_buttons == {"drop_btn"}
             assert overlay.dock.buttons["drop_btn"].property("overlayActive") is True
@@ -625,6 +640,7 @@ def test_reopen_armed_credit_from_dashboard_clears_overlay_placement():
     with patch("droidops.game_button_overlay.place_native", return_value=True) as place:
         try:
             overlay.update()
+            activate_dock(overlay, calls)
             overlay.dock.buttons["credit_btn"].click()
             assert credit in overlay.windows and credit.parentWidget() is overlay.dock
             # Main-window click while the overlay was previously active.
@@ -648,7 +664,7 @@ def test_auto_scrap_overlay_click_starts_then_stops_only_auto_scrap():
     import threading
     from PySide6.QtWidgets import QLabel
 
-    app, main, _, overlay = setup()
+    app, main, calls, overlay = setup()
     main.stop_event = threading.Event()
     main.running = False
     main.count_label = QLabel("PULSES SENT")
@@ -668,6 +684,7 @@ def test_auto_scrap_overlay_click_starts_then_stops_only_auto_scrap():
     with patch("droidops.game_button_overlay.place_native", return_value=True):
         try:
             overlay.update()
+            activate_dock(overlay, calls)
             button = overlay.dock.buttons["start_btn"]
             button.click()
             assert main.running and not main.start_btn.isEnabled()
@@ -888,3 +905,210 @@ def test_status_label_fits_oversized_native_font():
         assert not label.grab().isNull()
     finally:
         label.close()
+
+
+def test_gameplay_is_click_through_until_alt_tab_without_hiding_statuses():
+    from droidops.game_button_overlay import passthrough_style, alt_tab_style
+
+    assert passthrough_style(0x000C0000, True) == 0x000C0020
+    assert passthrough_style(0x000C0020, False) == 0x000C0000
+    assert alt_tab_style(0x000C0020) & 0x00000020
+    app, main, calls, overlay = setup()
+    action = Mock()
+    main.start_btn.clicked.connect(action)
+    with (
+        patch("droidops.game_button_overlay.place_native", return_value=True),
+        patch("droidops.game_button_overlay.set_native_passthrough", return_value=True) as native,
+    ):
+        try:
+            overlay.update()
+            assert overlay.dock.isVisible() and overlay.dock.mouse_passthrough
+            assert overlay.dock.testAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+            native.assert_called_with(overlay.dock, True)
+            overlay.invoke("start_btn")
+            action.assert_not_called()
+            activate_dock(overlay, calls)
+            assert not overlay.dock.mouse_passthrough
+            assert not overlay.dock.testAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+            native.assert_called_with(overlay.dock, False)
+            overlay.dock.buttons["start_btn"].click()
+            action.assert_called_once()
+            # Focus-only timer relocks clicks immediately without the full poll.
+            calls.game = 42
+            calls.foreground = 42
+            overlay._update_pointer_access()
+            assert overlay.dock.mouse_passthrough and overlay.dock.isVisible()
+            overlay.invoke("start_btn")
+            action.assert_called_once()
+            native.assert_called_with(overlay.dock, True)
+        finally:
+            overlay.close()
+            main.close()
+            app.processEvents()
+
+
+def test_overlay_fits_common_resolutions_and_display_scaling():
+    from ui_support import load_view
+
+    app, main, calls, overlay = setup()
+    previous = app.styleSheet()
+    app.setStyleSheet(load_view().STYLE)
+    try:
+        with patch("droidops.game_button_overlay.place_native", return_value=True):
+            for width, height in (
+                (1280, 720),
+                (1920, 1080),
+                (2560, 1440),
+                (3440, 1440),
+                (3840, 2160),
+            ):
+                bounds = (-width, 100, 0, height + 100)
+                for dpr in (1, 1.25, 1.5, 2):
+                    with patch.object(overlay.dock, "devicePixelRatioF", return_value=dpr):
+                        for scale in (70, 100, 160):
+                            overlay.dock.set_layout(scale, 1000, 500, True)
+                            overlay.dock._fit(bounds)
+                            app.processEvents()
+                            dock_width = round(overlay.dock.width() * dpr)
+                            dock_height = round(overlay.dock.height() * dpr)
+                            x, y = dock_position(bounds, (dock_width, dock_height))
+                            assert x >= bounds[0] and x + dock_width <= bounds[2]
+                            assert y >= bounds[1] and y + dock_height <= bounds[3]
+                            for box in overlay.dock.status_boxes.values():
+                                assert overlay.dock.rect().contains(box.geometry())
+                                for label in (box.title, box.value):
+                                    assert box.rect().contains(label.geometry())
+                                    w, h = label.rendered_text_size()
+                                    assert 0 < w <= label.width() and 0 < h <= label.height()
+    finally:
+        overlay.close()
+        main.close()
+        app.setStyleSheet(previous)
+        app.processEvents()
+
+
+def test_native_layered_window_pointer_style_when_available():
+    import ctypes
+    import os
+    import pytest
+    from droidops.game_button_overlay import set_native_passthrough
+
+    if os.name != "nt":
+        pytest.skip("Requires Windows native window manager")
+    app = QApplication.instance() or QApplication([])
+    widget = QWidget(None, Qt.WindowType.Window | Qt.WindowType.FramelessWindowHint)
+    widget.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+    widget.show()
+    app.processEvents()
+    try:
+        hwnd = int(widget.winId())
+        get_style = ctypes.windll.user32.GetWindowLongPtrW
+        get_style.argtypes = (ctypes.wintypes.HWND, ctypes.c_int)
+        get_style.restype = ctypes.c_ssize_t
+        before = get_style(hwnd, -20)
+        assert before & 0x80000  # WS_EX_LAYERED
+        assert set_native_passthrough(widget, True)
+        assert get_style(hwnd, -20) & 0x20
+        assert set_native_passthrough(widget, False)
+        assert not get_style(hwnd, -20) & 0x20
+        assert get_style(hwnd, -20) & 0x80000
+    finally:
+        widget.close()
+        app.processEvents()
+
+
+def test_f7_shortcut_switches_only_between_game_and_overlay():
+    app, main, calls, overlay = setup()
+    action = Mock()
+    main.start_btn.clicked.connect(action)
+
+    def focus(hwnd):
+        calls.foreground = hwnd
+        calls.game = 42 if hwnd == 42 else None
+        return True
+
+    with (
+        patch("droidops.game_button_overlay.place_native", return_value=True),
+        patch("droidops.game_button_overlay.request_window_focus", side_effect=focus) as request,
+    ):
+        try:
+            overlay.update()
+            assert overlay.dock.mouse_passthrough
+            hint = overlay.dock.focus_hint
+            assert hint.press.text() == "Press" and hint.keys.text() == "F7 or Alt-Tab in/out"
+            assert hint.geometry().bottom() < overlay.dock.buttons["srb_btn"].y()
+            assert hint.testAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+            assert overlay.toggle_focus_shortcut()
+            request.assert_called_with(int(overlay.dock.winId()))
+            assert not overlay.dock.mouse_passthrough
+            overlay.dock.buttons["start_btn"].click()
+            action.assert_called_once()
+            assert overlay.toggle_focus_shortcut()
+            request.assert_called_with(42)
+            assert overlay.dock.mouse_passthrough
+            overlay.dock.buttons["start_btn"].click()
+            action.assert_called_once()
+            # Focus elsewhere cannot be stolen by the shortcut.
+            calls.game = None
+            calls.foreground = 999
+            request.reset_mock()
+            assert not overlay.toggle_focus_shortcut()
+            request.assert_not_called()
+            # Foreground activation denied by Windows falls back to safe
+            # click-through and the existing Alt-Tab workflow.
+            calls.game = calls.foreground = 42
+            overlay.update()
+            request.side_effect = None
+            request.return_value = False
+            assert not overlay.toggle_focus_shortcut()
+            assert overlay.dock.mouse_passthrough
+        finally:
+            overlay.close()
+            main.close()
+            app.processEvents()
+
+
+def test_f7_registration_reserved_only_in_overlay_context():
+    app, main, calls, overlay = setup()
+    with (
+        patch("droidops.game_button_overlay.place_native", return_value=True),
+        patch("droidops.game_button_overlay.set_native_passthrough", return_value=True),
+        patch("droidops.game_button_overlay.register_focus_hotkey", return_value=True) as register,
+        patch("droidops.game_button_overlay.unregister_focus_hotkey") as unregister,
+        patch("droidops.game_button_overlay.os", SimpleNamespace(name="nt")),
+        patch("droidops.game_button_overlay.ensure_alt_tab_window"),
+        patch("droidops.game_button_overlay.physical_position", return_value=(0, 0)),
+        patch(
+            "droidops.game_button_overlay.physical_size",
+            side_effect=lambda w: (w.width(), w.height()),
+        ),
+        patch("droidops.game_button_overlay.screen_for_game", return_value=None),
+    ):
+        try:
+            overlay.hotkey_filter = (
+                object()
+            )  # simulate live controller without installing native filter
+            overlay.update()
+            register.assert_called_once()
+            assert overlay.hotkey_registered
+            activate_dock(overlay, calls)
+            register.assert_called_once()
+            assert overlay.hotkey_registered
+            calls.game = None
+            calls.foreground = 999
+            overlay._update_pointer_access()
+            unregister.assert_called_once()
+            assert not overlay.hotkey_registered
+            # An occupied F7 doesn't cause repeated registration attempts.
+            calls.game = calls.foreground = 42
+            register.return_value = False
+            overlay.update()
+            assert not overlay.hotkey_registered
+            assert overlay.dock.focus_hint.keys.text() == "Alt-Tab in/out"
+            overlay.update()
+            assert register.call_count == 2
+        finally:
+            overlay.hotkey_filter = None
+            overlay.close()
+            main.close()
+            app.processEvents()
