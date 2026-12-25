@@ -1761,9 +1761,9 @@ class DroidAlert(QObject):
         self.session_history.clear()
         self.history_changed.emit(0)
 
-    def show_history(self):
+    def show_history(self, *, modeless=False, parent=None):
         """Display detected alerts this run only, updating as they arrive."""
-        dialog = QDialog(self.parent())
+        dialog = QDialog(parent if parent is not None else self.parent())
         dialog.setObjectName("rareDroidAlarm")
         dialog.setStyleSheet("QDialog#rareDroidAlarm { background: #18151a; color: #f5f0f1; }")
         dialog.setWindowTitle("Watch Droid — Session Alert History")
@@ -1809,10 +1809,21 @@ class DroidAlert(QObject):
         close.clicked.connect(dialog.accept)
         self.history_changed.connect(refresh)
         refresh()
+
+        def cleanup(*_):
+            self.history_changed.disconnect(refresh)
+            if modeless:
+                dialog.deleteLater()
+
+        if modeless:
+            dialog.setWindowModality(Qt.WindowModality.NonModal)
+            dialog.finished.connect(cleanup)
+            dialog.show()
+            return dialog
         try:
             dialog.exec()
         finally:
-            self.history_changed.disconnect(refresh)
+            cleanup()
 
     def on_match(self, cancelled, pair):
         if self.active and self.cancel is cancelled and pair in self.enabled_pairs:
@@ -2482,7 +2493,7 @@ class DroidAlert(QObject):
             if capture.is_alive():
                 capture.join(timeout=0.5)
 
-    def configure(self, parent=None):
+    def configure(self, parent=None, *, modeless=False):
         parent = parent if parent is not None else self.parent()
         dialog = QDialog(parent)
         dialog.setObjectName("rareDroidAlarm")
@@ -2695,14 +2706,25 @@ class DroidAlert(QObject):
         area.clicked.connect(choose)
         toggle.clicked.connect(toggle_watch)
         test.clicked.connect(self.test_alert)
-        history.clicked.connect(self.show_history)
+        history.clicked.connect(lambda: self.show_history(modeless=modeless, parent=dialog))
         close.clicked.connect(dialog.reject)
         self.state_changed.connect(refresh)
         refresh()
+
+        def cleanup(*_):
+            self.state_changed.disconnect(refresh)
+            if modeless:
+                dialog.deleteLater()
+
+        if modeless:
+            dialog.setWindowModality(Qt.WindowModality.NonModal)
+            dialog.finished.connect(cleanup)
+            dialog.show()
+            return dialog
         try:
             dialog.exec()
         finally:
-            self.state_changed.disconnect(refresh)
+            cleanup()
 
     def select_region(self, parent, frame, left, top, client_bounds):
         dialog = QDialog(parent)

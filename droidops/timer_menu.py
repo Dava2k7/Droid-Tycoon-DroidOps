@@ -137,6 +137,8 @@ class TimerMenu(QObject):
         except (TypeError, ValueError):
             self.threshold = 60
         self.token = self.clock = self.home = None
+        self._home_modeless = False
+        self._edit_child = None
         self.rebirth = self.settings.value("rebirth/enabled", False, type=bool)
         self.watcher = self.preview = None
         self.rebirth_gate = RebirthGate()
@@ -198,7 +200,10 @@ class TimerMenu(QObject):
             if not watch.saved_target() or not watch.enabled_pairs:
                 # A first-use switch must not pretend monitoring can start.
                 self.update_watch_status()
-                watch.configure(self.home)
+                if self._home_modeless and self._edit_child is not None:
+                    self._edit_child(lambda: watch.configure(self.home, modeless=True))
+                else:
+                    watch.configure(self.home)
             elif not watch.start_saved():
                 self.update_watch_status()
                 QMessageBox.information(
@@ -331,7 +336,7 @@ class TimerMenu(QObject):
             self.preview.setText(status)
         self.status()
 
-    def configure_ready(self):
+    def configure_ready(self, *, modeless=False):
         dlg, layout = panel(self.home, "Rebirth Alert")
         self.preview = QLabel(self.ready_text)
         self.preview.setObjectName("clock")
@@ -356,39 +361,72 @@ class TimerMenu(QObject):
             actions.addWidget(button)
         layout.addLayout(actions)
         self.start_ready()
-        if dlg.exec():
-            self.rebirth = enabled.isChecked()
-            self.settings.setValue("rebirth/enabled", self.rebirth)
-            self.settings.sync()
-        self.preview = None
-        if self.rebirth:
-            self.start_ready()
-        else:
-            self.stop_ready()
-        self.status()
-        dlg.deleteLater()
 
-    def open(self):
-        dlg, layout = panel(self.window, "Timers/Alerts")
+        def finish(result):
+            if result:
+                self.rebirth = enabled.isChecked()
+                self.settings.setValue("rebirth/enabled", self.rebirth)
+                self.settings.sync()
+            self.preview = None
+            if self.rebirth:
+                self.start_ready()
+            else:
+                self.stop_ready()
+            self.status()
+            dlg.deleteLater()
+
+        if modeless:
+            dlg.setWindowModality(Qt.WindowModality.NonModal)
+            dlg.finished.connect(finish)
+            dlg.show()
+            return dlg
+        finish(dlg.exec())
+
+    def open(self, *, modeless=False, panel_parent=None):
+        dlg, layout = panel(
+            panel_parent if panel_parent is not None else self.window, "Timers/Alerts"
+        )
         self.home = dlg
+        self._home_modeless = modeless
         self.watch_button = TimerChoice("Droid Watch", dlg, warning=True)
         self.mission_button = TimerChoice("World Mission Timer", dlg)
         self.drop_button = TimerChoice("Droid Drop Timer", dlg)
         self.rebirth_button = TimerChoice("Rebirth Alert", dlg)
 
-        def edit_watch():
-            self.window.droid_alert.configure(dlg)
-            self.update_watch_status()
+        child = None
 
-        self.watch_button.clicked.connect(edit_watch)
-        self.rebirth_button.clicked.connect(self.configure_ready)
-        self.mission_button.clicked.connect(self.configure_mission)
+        def close_child():
+            nonlocal child
+            if child is not None:
+                prior, child = child, None
+                try:
+                    if prior.isVisible():
+                        prior.reject()
+                except RuntimeError:
+                    pass
 
-        def edit_drops():
-            self.drops.configure()
+        def edit(opener):
+            nonlocal child
+            close_child()
+            child = opener()
             self.status()
+            self.update_watch_status()
+            if child is not None:
+                child.finished.connect(lambda *_: (self.status(), self.update_watch_status()))
 
-        self.drop_button.clicked.connect(edit_drops)
+        self._edit_child = edit
+        self.watch_button.clicked.connect(
+            lambda: edit(lambda: self.window.droid_alert.configure(dlg, modeless=modeless))
+        )
+        self.rebirth_button.clicked.connect(
+            lambda: edit(lambda: self.configure_ready(modeless=modeless))
+        )
+        self.mission_button.clicked.connect(
+            lambda: edit(lambda: self.configure_mission(modeless=modeless))
+        )
+        self.drop_button.clicked.connect(
+            lambda: edit(lambda: self.drops.configure(modeless=modeless, parent=dlg))
+        )
         for button, handler in (
             (self.watch_button, self.set_watch_enabled),
             (self.mission_button, self.set_mission_enabled),
@@ -402,13 +440,25 @@ class TimerMenu(QObject):
         layout.addWidget(close, 0, Qt.AlignmentFlag.AlignRight)
         self.status()
         self.update_watch_status()
+
+        def cleanup(*_):
+            close_child()
+            self.home = None
+            self._home_modeless = False
+            self._edit_child = None
+            dlg.deleteLater()
+
+        if modeless:
+            dlg.setWindowModality(Qt.WindowModality.NonModal)
+            dlg.finished.connect(cleanup)
+            dlg.show()
+            return dlg
         try:
             dlg.exec()
         finally:
-            self.home = None
-            dlg.deleteLater()
+            cleanup()
 
-    def configure_mission(self):
+    def configure_mission(self, *, modeless=False):
         dlg, layout = panel(self.home, "World Mission Timer")
         self.clock = QLabel(self.last_text)
         self.clock.setObjectName("clock")
@@ -447,21 +497,30 @@ class TimerMenu(QObject):
             actions.addWidget(button)
         layout.addLayout(actions)
         self.start()
-        if dlg.exec():
-            threshold = minutes.value() * 60 + seconds.value()
-            if threshold != self.threshold or self.enabled != enabled.isChecked():
-                self.gate = MissionGate()
-            self.enabled, self.threshold = enabled.isChecked(), threshold
-            self.settings.setValue("worldMission/enabled", self.enabled)
-            self.settings.setValue("worldMission/seconds", self.threshold)
-            self.settings.sync()
-        self.clock = None
-        if not self.enabled:
-            self.stop()
-        else:
-            self.start()
-        self.status()
-        dlg.deleteLater()
+
+        def finish(result):
+            if result:
+                threshold = minutes.value() * 60 + seconds.value()
+                if threshold != self.threshold or self.enabled != enabled.isChecked():
+                    self.gate = MissionGate()
+                self.enabled, self.threshold = enabled.isChecked(), threshold
+                self.settings.setValue("worldMission/enabled", self.enabled)
+                self.settings.setValue("worldMission/seconds", self.threshold)
+                self.settings.sync()
+            self.clock = None
+            if not self.enabled:
+                self.stop()
+            else:
+                self.start()
+            self.status()
+            dlg.deleteLater()
+
+        if modeless:
+            dlg.setWindowModality(Qt.WindowModality.NonModal)
+            dlg.finished.connect(finish)
+            dlg.show()
+            return dlg
+        finish(dlg.exec())
 
     def close(self):
         self.stop()

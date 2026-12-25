@@ -1,0 +1,994 @@
+"""Small, interactive shortcuts over the visible Fortnite client.
+
+The original dashboard owns every action; this is only an alternate user-click
+surface. No game inputs, shortcuts or automation are initiated by visibility.
+"""
+
+import ctypes
+from ctypes import wintypes
+import os
+import weakref
+
+from PySide6.QtCore import QObject, QEvent, QTimer, Qt, QSignalBlocker, Signal
+from .checkbox_style import alert_checkbox_style
+
+from PySide6.QtWidgets import (
+    QApplication,
+    QDialog,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+    QCheckBox,
+    QLabel,
+    QSlider,
+    QHBoxLayout,
+    QFormLayout,
+)
+
+BUTTONS = (
+    ("srb_btn", "SRB PATH/FUSION"),
+    ("start_btn", "AUTO SCRAP"),
+    ("credit_btn", "CREDIT TARGET"),
+    ("drop_btn", "TIMERS/ALERTS"),
+    ("cb23_btn", "CB-23 LOOP"),
+    ("watch_status_info_text_btn", "DROID WATCH"),
+    ("alert_history_btn", "ALERT HISTORY"),
+    ("stop_btn", "F8 · STOP"),
+)
+
+STYLE = """
+QPushButton {
+    background: rgba(24, 20, 29, 220);
+    border: 1px solid rgba(193, 121, 151, 170);
+    border-radius: 6px;
+    font: bold 12px 'Segoe UI';
+    color: #fff5f9;
+    padding: 5px 9px;
+}
+QPushButton:hover {
+    background: rgba(57, 30, 45, 242);
+    border-color: #fa91b6;
+}
+QPushButton:pressed { background: rgba(100, 38, 62, 246); }
+QPushButton:disabled {
+    background: rgba(22, 20, 26, 175);
+    color: #8e8991;
+    border-color: rgba(115, 104, 119, 125);
+}
+QPushButton#overlayStop { background: rgba(112, 27, 48, 220); }
+QPushButton#overlayStop:disabled { background: rgba(22, 20, 26, 175); }
+QPushButton[overlayActive="true"], QPushButton[overlayActive="true"]:disabled {
+    background: rgba(177, 24, 44, 235);
+    color: #ffffff;
+    border: 1px solid #ff6173;
+}
+QPushButton[overlayActive="true"]:hover { background: rgba(200, 28, 53, 244); }
+QPushButton[overlayActive="true"]:pressed { background: rgba(139, 18, 34, 246); }
+"""
+
+
+def physical_size(widget):
+    if os.name == "nt":
+        user32 = ctypes.windll.user32
+        user32.GetWindowRect.argtypes = (wintypes.HWND, ctypes.POINTER(wintypes.RECT))
+        user32.GetWindowRect.restype = wintypes.BOOL
+        rect = wintypes.RECT()
+        if user32.GetWindowRect(int(widget.winId()), ctypes.byref(rect)):
+            return rect.right - rect.left, rect.bottom - rect.top
+    return widget.width(), widget.height()
+
+
+def physical_position(widget):
+    """Actual on-screen origin, not the last requested Qt position."""
+    if os.name == "nt":
+        user32 = ctypes.windll.user32
+        user32.GetWindowRect.argtypes = (wintypes.HWND, ctypes.POINTER(wintypes.RECT))
+        user32.GetWindowRect.restype = wintypes.BOOL
+        rect = wintypes.RECT()
+        if user32.GetWindowRect(int(widget.winId()), ctypes.byref(rect)):
+            return rect.left, rect.top
+        return None
+    point = widget.pos()
+    return point.x(), point.y()
+
+
+def place_native(widget, position=None, topmost=True):
+    if os.name == "nt":
+        set_pos = ctypes.windll.user32.SetWindowPos
+        set_pos.argtypes = (
+            wintypes.HWND,
+            wintypes.HWND,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_int,
+            wintypes.UINT,
+        )
+        set_pos.restype = wintypes.BOOL
+        # HWND_TOPMOST/NOTOPMOST; no size or activation changes.
+        flags = 0x0001 | 0x0010 | 0x0200
+        if position is None:
+            flags |= 0x0002
+        return bool(
+            set_pos(int(widget.winId()), -1 if topmost else -2, *(position or (0, 0)), 0, 0, flags)
+        )
+    if position is not None:
+        widget.move(*position)
+    return True
+
+
+def alt_tab_style(style):
+    """An independent task-switch window, not a hidden tool or no-activate window."""
+    return (style | 0x00040000) & ~(0x00000080 | 0x08000000)
+
+
+def ensure_alt_tab_window(widget):
+    if os.name != "nt":
+        return
+    try:
+        user32 = ctypes.windll.user32
+        hwnd = int(widget.winId())
+        get_style = user32.GetWindowLongPtrW
+        get_style.argtypes = (wintypes.HWND, ctypes.c_int)
+        get_style.restype = ctypes.c_ssize_t
+        set_style = user32.SetWindowLongPtrW
+        set_style.argtypes = (wintypes.HWND, ctypes.c_int, ctypes.c_ssize_t)
+        set_style.restype = ctypes.c_ssize_t
+        current = get_style(hwnd, -20)
+        desired = alt_tab_style(current)
+        if current != desired:
+            set_style(hwnd, -20, desired)
+            set_pos = user32.SetWindowPos
+            set_pos.argtypes = (
+                wintypes.HWND,
+                wintypes.HWND,
+                ctypes.c_int,
+                ctypes.c_int,
+                ctypes.c_int,
+                ctypes.c_int,
+                wintypes.UINT,
+            )
+            set_pos.restype = wintypes.BOOL
+            # Apply changed styles without activating or changing coordinates.
+            set_pos(hwnd, -1, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x0020 | 0x0200)
+    except (AttributeError, OSError):
+        pass
+
+
+def screen_for_game(hwnd):
+    """Match the actual native monitor to Qt's QScreen (mixed DPI safe)."""
+    if not hwnd or os.name != "nt":
+        return None
+    try:
+
+        class MonitorInfoEx(ctypes.Structure):
+            _fields_ = [
+                ("cbSize", wintypes.DWORD),
+                ("rcMonitor", wintypes.RECT),
+                ("rcWork", wintypes.RECT),
+                ("dwFlags", wintypes.DWORD),
+                ("szDevice", wintypes.WCHAR * 32),
+            ]
+
+        user32 = ctypes.windll.user32
+        user32.MonitorFromWindow.argtypes = (wintypes.HWND, wintypes.DWORD)
+        user32.MonitorFromWindow.restype = wintypes.HMONITOR
+        user32.GetMonitorInfoW.argtypes = (wintypes.HMONITOR, ctypes.POINTER(MonitorInfoEx))
+        user32.GetMonitorInfoW.restype = wintypes.BOOL
+        info = MonitorInfoEx()
+        info.cbSize = ctypes.sizeof(info)
+        monitor = user32.MonitorFromWindow(hwnd, 2)
+        if monitor and user32.GetMonitorInfoW(monitor, ctypes.byref(info)):
+            return next(
+                (
+                    screen
+                    for screen in QApplication.screens()
+                    if screen.name().casefold() == info.szDevice.casefold()
+                ),
+                None,
+            )
+    except (AttributeError, OSError):
+        pass
+    return None
+
+
+def _position_span(bounds, size):
+    left, top, right, bottom = bounds
+    width, height = size
+    margin_x = min(9, max(0, (right - left - width) // 2))
+    margin_y = min(9, max(0, (bottom - top - height) // 2))
+    return (
+        left + margin_x,
+        top + margin_y,
+        max(0, right - left - width - 2 * margin_x),
+        max(0, bottom - top - height - 2 * margin_y),
+    )
+
+
+def dock_position(bounds, size, horizontal=1000, vertical=500):
+    x, y, w, h = _position_span(bounds, size)
+    return x + round(w * max(0, min(1000, horizontal)) / 1000), y + round(
+        h * max(0, min(1000, vertical)) / 1000
+    )
+
+
+def dock_fraction(bounds, size, position):
+    x, y, w, h = _position_span(bounds, size)
+    return (
+        max(0, min(1000, round(1000 * (position[0] - x) / w))) if w else 500,
+        max(0, min(1000, round(1000 * (position[1] - y) / h))) if h else 500,
+    )
+
+
+def cursor_position(event):
+    if os.name == "nt":
+        point = wintypes.POINT()
+        if ctypes.windll.user32.GetCursorPos(ctypes.byref(point)):
+            return point.x, point.y
+    p = event.globalPosition().toPoint()
+    return p.x(), p.y()
+
+
+def setting_int(settings, name, default, minimum, maximum):
+    if settings is None:
+        return default
+    try:
+        return max(minimum, min(maximum, int(settings.value("gameButtons/" + name, default))))
+    except (TypeError, ValueError):
+        return default
+
+
+def setting_bool(settings, name, default):
+    if settings is None:
+        return default
+    return settings.value("gameButtons/" + name, default, type=bool)
+
+
+def panel_position(bounds, size, dock_origin, dock_size, gap=12):
+    """Open alongside the dock, swapping sides to stay on the game display."""
+    left, top, right, bottom = bounds
+    width, height = size
+    dx, dy = dock_origin
+    dw, dh = dock_size
+    left_room = dx - left - gap
+    right_room = right - (dx + dw) - gap
+    # Prefer the inward-facing side, falling back to the other when it fits.
+    if left_room >= right_room:
+        x = dx - gap - width
+    else:
+        x = dx + dw + gap
+    # Oversized panels still stay inside the game as far as their size permits;
+    # the dock is raised above them so its buttons remain accessible.
+    x = max(left, min(x, right - width))
+    y = max(top, min(dy + (dh - height) // 2, bottom - height))
+    return x, y
+
+
+class GameButtonDock(QWidget):
+    moved = Signal(int, int)
+
+    def __init__(self, sources, invoke):
+        super().__init__(
+            None,
+            Qt.WindowType.Window
+            | Qt.WindowType.FramelessWindowHint
+            | Qt.WindowType.WindowStaysOnTopHint,
+        )
+        self.setWindowTitle("DroidOps Overlays")
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        # Alpha-zero gaps: no surrounding panel, only the individual buttons.
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(6)
+        self.buttons = {}
+        self.active_buttons = set()
+        self.auto_scrap_running = False
+        self.auto_scrap_stopping = False
+        self.sources = sources
+        self.locked = True
+        self.horizontal = 1000
+        self.vertical = 500
+        self.scale = 100
+        self.effective_scale = None
+        self.drag = None
+        self.drag_button = None
+        self.last_bounds = None
+        for name, title in BUTTONS:
+            if name not in sources:
+                continue
+            button = QPushButton(title)
+            button.setFixedSize(142, 35)
+            button.setStyleSheet(STYLE)
+            button.setProperty("overlayActive", False)
+            button.setAccessibleName(title)
+            button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+            if name == "stop_btn":
+                button.setObjectName("overlayStop")
+            button.clicked.connect(lambda checked=False, n=name: invoke(n) if self.locked else None)
+            button.installEventFilter(self)
+            self.buttons[name] = button
+            layout.addWidget(button)
+        self.adjustSize()
+
+    def set_layout(self, scale, horizontal, vertical, locked):
+        values = (scale, horizontal, vertical, locked)
+        if values != (self.scale, self.horizontal, self.vertical, self.locked):
+            self.scale, self.horizontal, self.vertical, self.locked = values
+            self.last_bounds = None
+            if locked:
+                self._end_drag()
+            self.sync()
+
+    def _fit(self, bounds):
+        base_h = len(self.buttons) * 35 + max(0, len(self.buttons) - 1) * 6
+        dpr = max(1.0, self.devicePixelRatioF())
+        scale = min(
+            self.scale,
+            int(100 * (bounds[3] - bounds[1] - 18) / (max(1, base_h) * dpr)),
+            int(100 * (bounds[2] - bounds[0] - 18) / (142 * dpr)),
+        )
+        scale = max(40, scale)
+        if scale == self.effective_scale:
+            return
+        self.effective_scale = scale
+        f = scale / 100
+        style = STYLE.replace("12px 'Segoe UI'", f"{max(8, round(12 * f))}px 'Segoe UI'")
+        style = style.replace("5px 9px", f"{round(5 * f)}px {round(9 * f)}px")
+        style = style.replace("6px", f"{max(3, round(6 * f))}px")
+        self.layout().setSpacing(max(2, round(6 * f)))
+        for button in self.buttons.values():
+            button.setFixedSize(max(70, round(142 * f)), max(20, round(35 * f)))
+            button.setStyleSheet(style)
+        self.layout().activate()
+        self.adjustSize()
+        self.last_bounds = None
+
+    def _end_drag(self):
+        if self.drag_button is not None and QWidget.mouseGrabber() is self.drag_button:
+            self.drag_button.releaseMouse()
+        self.drag_button = None
+        self.drag = None
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        ensure_alt_tab_window(self)
+
+    def hideEvent(self, event):
+        self._end_drag()
+        super().hideEvent(event)
+
+    def eventFilter(self, widget, event):
+        if self.locked or widget not in self.buttons.values():
+            return False
+        kind = event.type()
+        if kind == QEvent.Type.MouseButtonPress and event.button() == Qt.MouseButton.LeftButton:
+            if self.last_bounds:
+                self.drag = (
+                    cursor_position(event),
+                    dock_position(
+                        self.last_bounds, physical_size(self), self.horizontal, self.vertical
+                    ),
+                )
+                self.drag_button = widget
+                if os.name == "nt":
+                    widget.grabMouse()
+            return True
+        if kind == QEvent.Type.MouseMove and self.drag and self.last_bounds:
+            start, origin = self.drag
+            now = cursor_position(event)
+            x, y = dock_fraction(
+                self.last_bounds,
+                physical_size(self),
+                (origin[0] + now[0] - start[0], origin[1] + now[1] - start[1]),
+            )
+            self.horizontal, self.vertical = x, y
+            place_native(self, dock_position(self.last_bounds, physical_size(self), x, y))
+            self.moved.emit(x, y)
+            return True
+        if kind == QEvent.Type.MouseButtonRelease and event.button() == Qt.MouseButton.LeftButton:
+            self._end_drag()
+            return True
+        return kind in (QEvent.Type.MouseButtonDblClick,)
+
+    def set_active(self, names):
+        names = set(names) & set(self.buttons)
+        if names == self.active_buttons:
+            return
+        changed = names ^ self.active_buttons
+        self.active_buttons = names
+        for name in changed:
+            button = self.buttons[name]
+            button.setProperty("overlayActive", name in names)
+            button.style().unpolish(button)
+            button.style().polish(button)
+            button.update()
+
+    def sync(self):
+        for name, button in self.buttons.items():
+            source = self.sources[name]
+            enabled = source.isEnabled()
+            tooltip = source.toolTip() or source.text()
+            if name == "start_btn" and self.auto_scrap_running:
+                enabled = not self.auto_scrap_stopping
+                tooltip = (
+                    "Stopping Auto Scrap…"
+                    if self.auto_scrap_stopping
+                    else "Click to stop Auto Scrap"
+                )
+            button.setEnabled(enabled if self.locked else True)
+            button.setCursor(
+                Qt.CursorShape.PointingHandCursor if self.locked else Qt.CursorShape.SizeAllCursor
+            )
+            button.setToolTip(
+                tooltip if self.locked else "Drag to reposition. Lock in Overlays to use buttons."
+            )
+            if name == "credit_btn":
+                button.setText("CREDIT TARGET")
+
+    def _restore_position(self, bounds):
+        # Do not fight the user's drag. Once released, their saved fractions
+        # become the new desired position.
+        if self.drag is not None or not self.isVisible() or self.last_bounds != bounds:
+            return
+        self._fit(bounds)
+        # _fit invalidates last_bounds when DPI changes; keep the current anchor.
+        self.last_bounds = bounds
+        expected = dock_position(bounds, physical_size(self), self.horizontal, self.vertical)
+        actual = physical_position(self)
+        if actual is None or abs(actual[0] - expected[0]) > 1 or abs(actual[1] - expected[1]) > 1:
+            if not place_native(self, expected):
+                self.hide()
+
+    def present(self, bounds, game=None):
+        if self.drag is not None and self.last_bounds == bounds:
+            self.sync()
+            return
+        if self.drag is not None:
+            self._end_drag()
+        if not self.isVisible() or self.last_bounds != bounds:
+            # A parentless Qt window can initially be created on the dashboard
+            # monitor and then be repositioned by Windows when shown. Select the
+            # Fortnite monitor before sizing, and verify its real position after.
+            screen = screen_for_game(game)
+            if screen is not None and self.screen() != screen:
+                try:
+                    self.setScreen(screen)
+                except AttributeError:
+                    self.winId()
+                    self.windowHandle().setScreen(screen)
+            self._fit(bounds)
+            if not place_native(
+                self, dock_position(bounds, physical_size(self), self.horizontal, self.vertical)
+            ):
+                self.hide()
+                return
+            self.last_bounds = bounds
+            ensure_alt_tab_window(self)
+            if not self.isVisible():
+                self.show()
+            # First frame sizing and DPI adjustment can occur during Show; apply
+            # immediately and once after the window manager finishes positioning.
+            self._restore_position(bounds)
+            QTimer.singleShot(0, lambda: self._restore_position(bounds))
+            QTimer.singleShot(120, lambda: self._restore_position(bounds))
+        else:
+            # Verify actual geometry every refresh even when the saved layout
+            # is unchanged. No unlock/lock or resize is required to correct it.
+            self._restore_position(bounds)
+        self.sync()
+
+
+class GameButtonOverlay(QObject):
+    """Route dialog placement only for panels explicitly opened from the dock."""
+
+    def __init__(
+        self,
+        main,
+        foreground_game,
+        client_area,
+        foreground_handle,
+        window_drawn,
+        *,
+        visible_probe=None,
+        locate_game=None,
+        panel_openers=None,
+        start=True,
+    ):
+        super().__init__(main)
+        self.main = main
+        self.foreground_game = foreground_game
+        self.client_area = client_area
+        self.foreground_handle = foreground_handle
+        self.window_drawn = window_drawn
+        self.visible_probe = visible_probe
+        self.locate_game = locate_game
+        self.panel_openers = panel_openers or {}
+        self.active_name = None
+        self.game = None
+        self.bounds = None
+        self.settings = getattr(main, "settings", None)
+        self.enabled = setting_bool(self.settings, "enabled", True)
+        self.locked = setting_bool(self.settings, "locked", True)
+        self.scale = setting_int(self.settings, "scale", 100, 70, 160)
+        self.horizontal = setting_int(self.settings, "horizontal", 1000, 0, 1000)
+        self.vertical = setting_int(self.settings, "vertical", 500, 0, 1000)
+        self.settings_dialog = None
+        self.opening = 0
+        self.windows = weakref.WeakSet()
+        self.on_top = weakref.WeakSet()
+        self._placing = set()
+        self.dock = GameButtonDock(
+            {n: getattr(main, n) for n, _ in BUTTONS if hasattr(main, n)}, self.invoke
+        )
+        self.dock.setWindowIcon(main.windowIcon())
+        self.dock.set_layout(self.scale, self.horizontal, self.vertical, self.locked)
+        self.dock.moved.connect(self._moved)
+        # Dashboard clicks must never inherit a previously opened overlay route.
+        # Overlay panel openers call the actual action directly, not these buttons.
+        for name, source in self.dock.sources.items():
+            if name not in ("start_btn", "stop_btn"):
+                source.pressed.connect(self._dashboard_pressed)
+        self.timer = QTimer(self)
+        self.timer.setInterval(250)
+        self.timer.timeout.connect(self.update)
+        QApplication.instance().installEventFilter(self)
+        if start:
+            self.timer.start()
+
+    def _save(self):
+        if self.settings is not None:
+            for name in ("enabled", "locked", "scale", "horizontal", "vertical"):
+                self.settings.setValue("gameButtons/" + name, getattr(self, name))
+            self.settings.sync()
+
+    def _moved(self, x, y):
+        if self.locked:
+            return
+        self.horizontal, self.vertical = x, y
+        self._save()
+        if self.settings_dialog:
+            self.settings_dialog.refresh()
+
+    def set_settings(self, **values):
+        for name in ("enabled", "locked", "scale", "horizontal", "vertical"):
+            if name in values:
+                setattr(self, name, values[name])
+        self.dock.set_layout(self.scale, self.horizontal, self.vertical, self.locked)
+        self._save()
+        self.update()
+        if self.settings_dialog:
+            self.settings_dialog.refresh()
+
+    def open_settings(self):
+        if self.settings_dialog is None:
+            self.settings_dialog = OverlaySettings(self.main, self)
+        self.settings_dialog.refresh()
+        self.settings_dialog.show()
+        self.settings_dialog.raise_()
+        self.settings_dialog.activateWindow()
+        self.update()
+
+    def _valid_bounds(self, hwnd):
+        if hwnd and self.window_drawn(hwnd):
+            b = self.client_area(hwnd)
+            if b and b[2] - b[0] >= 640 and b[3] - b[1] >= 360:
+                return b
+        return None
+
+    def _visible_dock_area(self, bounds):
+        """Probe the exposed game beside the dock; focus is not required."""
+        if not bounds or self.visible_probe is None:
+            return False
+        left, top, right, bottom = bounds
+        width, height = physical_size(self.dock)
+        x, y = dock_position(bounds, (width, height), self.horizontal, self.vertical)
+        # Points just outside the overlay cannot hit-test the overlay itself.
+        # Require repeated agreement on at least one side; another app covering
+        # the entire game must not inherit the game shortcuts.
+        ys = [max(top, min(bottom - 1, round(y + height * f))) for f in (0.15, 0.5, 0.85)]
+        for px in (x - 4, x + width + 4):
+            if left <= px < right:
+                hits = 0
+                for py in ys:
+                    try:
+                        hits += bool(self.visible_probe(self.game, px, py))
+                    except (AttributeError, OSError, RuntimeError):
+                        return False
+                if hits >= 2:
+                    return True
+        return False
+
+    def _panel_foreground(self):
+        hwnd = self.foreground_handle()
+        for window in tuple(self.windows):
+            try:
+                if window.isVisible() and int(window.winId()) == hwnd:
+                    return True
+            except RuntimeError:
+                pass
+        return False
+
+    def _main_dialog(self, widget):
+        if not isinstance(widget, QDialog):
+            return False
+        return (
+            self.main.isAncestorOf(widget)
+            or self.dock.isAncestorOf(widget)
+            or widget.objectName() == "srbReference"
+        )
+
+    def _dashboard_pressed(self):
+        if not self.opening:
+            self._close_panels()
+
+    def _belongs_to_overlay(self, widget):
+        parent = widget.parentWidget()
+        while parent is not None:
+            if parent is self.dock or parent in self.windows:
+                return True
+            parent = parent.parentWidget()
+        # The SRB image viewers are independent windows. Only follow the
+        # overlay when explicitly opened from its active reference menu.
+        return (
+            widget.parentWidget() is None
+            and widget.objectName() == "srbReference"
+            and self.active_name == "srb_btn"
+            and self._panel_foreground()
+        )
+
+    def _place_panel(self, widget):
+        marker = id(widget)
+        if marker in self._placing:
+            return
+        self._placing.add(marker)
+        try:
+            if widget not in self.windows or not self.bounds or not widget.isVisible():
+                return
+            screen = screen_for_game(self.game)
+            if screen is not None and widget.screen() != screen:
+                try:
+                    widget.setScreen(screen)
+                except AttributeError:
+                    widget.winId()
+                    widget.windowHandle().setScreen(screen)
+            dock_size = physical_size(self.dock)
+            origin = dock_position(self.bounds, dock_size, self.horizontal, self.vertical)
+            gap = max(12, round(12 * self.dock.devicePixelRatioF()))
+            position = panel_position(self.bounds, physical_size(widget), origin, dock_size, gap)
+            if place_native(widget, position):
+                self.on_top.add(widget)
+                if self.dock.isVisible():
+                    place_native(self.dock, topmost=True)
+        except RuntimeError:
+            pass
+        finally:
+            self._placing.discard(marker)
+
+    def _track(self, widget):
+        self.windows.add(widget)
+        # Explicit placement after Show and again once Qt completes its layout.
+        # The membership check invalidates delayed callbacks after panel switches.
+        self._place_panel(widget)
+        QTimer.singleShot(0, lambda: self._place_panel(widget))
+        QTimer.singleShot(80, lambda: self._place_panel(widget))
+
+    def _close_panels(self):
+        # Children first; the armed Credit Target must keep monitoring while hidden.
+        def depth(widget):
+            try:
+                n = 0
+                parent = widget.parentWidget()
+                while parent is not None:
+                    n += 1
+                    parent = parent.parentWidget()
+                return n
+            except RuntimeError:
+                return 0
+
+        for widget in sorted(tuple(self.windows), key=depth, reverse=True):
+            try:
+                if widget in self.on_top:
+                    place_native(widget, topmost=False)
+                if widget.isVisible():
+                    if widget is getattr(self.main, "credit_dialog", None):
+                        getattr(widget, "_dismiss", widget.reject)()
+                    else:
+                        widget.reject()
+            except RuntimeError:
+                pass
+        self.windows.clear()
+        self.on_top.clear()
+        self.active_name = None
+
+    def eventFilter(self, widget, event):
+        if self._main_dialog(widget):
+            kind = event.type()
+            if kind == QEvent.Type.Show:
+                if self.opening or self._belongs_to_overlay(widget):
+                    self._track(widget)
+                elif widget in self.windows:
+                    # A reusable panel (Credit Target or SRB menu) has returned
+                    # to the dashboard; cancel any still-queued positioning.
+                    self.windows.discard(widget)
+                    if widget in self.on_top:
+                        place_native(widget, topmost=False)
+                        self.on_top.discard(widget)
+            elif kind == QEvent.Type.Hide and widget in self.on_top:
+                try:
+                    place_native(widget, topmost=False)
+                except RuntimeError:
+                    pass
+                self.on_top.discard(widget)
+                QTimer.singleShot(0, self._update_active)
+        return False
+
+    def invoke(self, name):
+        source = self.dock.sources.get(name)
+        if (
+            not self.locked
+            or not self.enabled
+            or source is None
+            or QApplication.activeModalWidget() is not None
+        ):
+            return
+        # The original start control is disabled while running. This dedicated
+        # UI toggle may stop the existing action without invoking F8 or
+        # cancelling a separately armed Credit Target.
+        if name == "start_btn" and self._auto_scrap_running():
+            if not self._auto_scrap_stopping():
+                self.main.stop_auto_scrap()
+            self.update()
+            return
+        if not source.isEnabled():
+            return
+        game = self.foreground_game()
+        if game:
+            self.game = game
+        bounds = self._valid_bounds(self.game)
+        if bounds is None:
+            return
+        self.bounds = bounds
+        self._close_panels()
+        self.active_name = name
+        self.opening += 1
+        self._update_active()
+        try:
+            opener = self.panel_openers.get(name)
+            if opener is not None:
+                panel = opener()
+            else:
+                source.click()
+                # Compatibility for callers that use a standard click surface.
+                panel = (
+                    getattr(self.main, "credit_dialog", None)
+                    if name == "credit_btn"
+                    else (
+                        getattr(self.main, "_references", {}).get("menu")
+                        if name == "srb_btn"
+                        else None
+                    )
+                )
+            if panel is not None and panel.isVisible():
+                self._track(panel)
+                panel.raise_()
+                panel.activateWindow()
+                if self.dock.isVisible():
+                    place_native(self.dock, topmost=True)
+        finally:
+            self.opening -= 1
+            self.update()
+
+    def _auto_scrap_running(self):
+        count_label = getattr(self.main, "count_label", None)
+        return (
+            callable(getattr(self.main, "stop_auto_scrap", None))
+            and bool(getattr(self.main, "running", False))
+            and count_label is not None
+            and count_label.text() == "PULSES SENT"
+        )
+
+    def _auto_scrap_stopping(self):
+        event = getattr(self.main, "stop_event", None)
+        return event is not None and event.is_set()
+
+    def _update_active(self):
+        self.dock.auto_scrap_running = self._auto_scrap_running()
+        self.dock.auto_scrap_stopping = self._auto_scrap_stopping()
+        selected = set()
+        visible_panel = False
+        for window in tuple(self.windows):
+            try:
+                if window.isVisible():
+                    visible_panel = True
+                    break
+            except RuntimeError:
+                pass
+        if self.active_name in self.panel_openers and (self.opening or visible_panel):
+            selected.add(self.active_name)
+        elif not self.opening and not visible_panel:
+            self.active_name = None
+        if getattr(self.main, "running", False):
+            count_label = getattr(self.main, "count_label", None)
+            mode = count_label.text() if count_label is not None else ""
+            selected.add("cb23_btn" if mode == "CLAIM ATTEMPTS" else "start_btn")
+        if getattr(getattr(self.main, "credit_dialog", None), "target", None) is not None:
+            selected.add("credit_btn")
+        self.dock.set_active(selected)
+
+    def update(self):
+        self._update_active()
+        game = self.foreground_game()
+        if game:
+            self.game = game
+        bounds = self._valid_bounds(self.game)
+        if bounds is None and self.locate_game is not None:
+            candidate = self.locate_game()
+            if candidate:
+                self.game = candidate
+                bounds = self._valid_bounds(candidate)
+        panel_active = self._panel_foreground()
+        editing = bool(
+            self.settings_dialog
+            and self.settings_dialog.isVisible()
+            and self.foreground_handle() == int(self.settings_dialog.winId())
+        )
+        dock_active = self.dock.isVisible() and self.foreground_handle() == int(self.dock.winId())
+        game_context = bool(
+            bounds and (game or panel_active or dock_active or self.opening or editing)
+        )
+        dock_context = game_context or (self.enabled and self._visible_dock_area(bounds))
+        if dock_context:
+            self.bounds = bounds
+            credit = getattr(self.main, "credit_dialog", None)
+            guard = getattr(credit, "lobby", None)
+            # Do not cover a possible relocated lobby control or the separate
+            # shutdown countdown. Restore the dock once credits resume/cancel.
+            checking_lobby = guard is not None and (
+                guard.missing_since is not None
+                or guard.confirmed_since is not None
+                or guard.deadline is not None
+            )
+            countdown = getattr(getattr(credit, "target", None), "deadline", None)
+            if (
+                self.enabled
+                and QApplication.activeModalWidget() is None
+                and not checking_lobby
+                and countdown is None
+            ):
+                self.dock.present(bounds, self.game)
+            else:
+                self.dock.hide()
+        else:
+            self.dock.hide()
+        for window in tuple(self.windows):
+            try:
+                if not window.isVisible():
+                    self.on_top.discard(window)
+                    continue
+                if game_context and window not in self.on_top:
+                    place_native(window, topmost=True)
+                    self.on_top.add(window)
+                elif not game_context and window in self.on_top:
+                    place_native(window, topmost=False)
+                    self.on_top.discard(window)
+            except RuntimeError:
+                self.windows.discard(window)
+                self.on_top.discard(window)
+
+    def close(self):
+        self.timer.stop()
+        for name, source in self.dock.sources.items():
+            if name not in ("start_btn", "stop_btn"):
+                try:
+                    source.pressed.disconnect(self._dashboard_pressed)
+                except RuntimeError:
+                    pass
+        self._close_panels()
+        if self.settings_dialog:
+            self.settings_dialog.close()
+        self.dock.close()
+        QApplication.instance().removeEventFilter(self)
+        for window in tuple(self.on_top):
+            try:
+                place_native(window, topmost=False)
+            except RuntimeError:
+                pass
+        self.on_top.clear()
+        self.windows.clear()
+
+
+class OverlaySettings(QDialog):
+    """Modeless settings surface; the game dock can be dragged while it is open."""
+
+    def __init__(self, parent, controller):
+        super().__init__(parent)
+        self.controller = controller
+        self.setWindowTitle("DroidOps | Overlays")
+        self.setObjectName("dropSettings")
+        self.setMinimumWidth(440)
+        self.setStyleSheet(
+            """
+        QDialog#dropSettings { background: #111219; }
+        QLabel,QCheckBox { color: #f2eaf1; font: 14px 'Segoe UI'; }
+        QLabel#overlayTitle { font: bold 23px 'Segoe UI'; color: #fff5f9; }
+        QLabel#overlayHint { font: 13px 'Segoe UI'; color: #c0b3c0; }
+        QPushButton { color: white; padding: 8px 16px; font: bold 14px 'Segoe UI';
+                      background: #30202d; border: 1px solid #815469; border-radius: 5px; }
+        QPushButton:hover { background: #4b2a40; }
+        QSlider::groove:horizontal { height: 6px; border-radius: 3px; background: #45313e; }
+        QSlider::handle:horizontal { background: #f18db2; width: 15px; margin: -5px 0; border-radius: 7px; }
+        QSlider::groove:horizontal:disabled { background: #2c282f; }
+        QSlider::handle:horizontal:disabled { background: #77707c; }
+        """
+            + alert_checkbox_style()
+        )
+        root = QVBoxLayout(self)
+        root.setContentsMargins(22, 20, 22, 20)
+        root.setSpacing(13)
+        title = QLabel("Game button overlays")
+        title.setObjectName("overlayTitle")
+        root.addWidget(title)
+        self.enabled = QCheckBox("Show buttons over Fortnite")
+        root.addWidget(self.enabled)
+        self.locked = QCheckBox("Lock button position")
+        root.addWidget(self.locked)
+        self.hint = QLabel()
+        self.hint.setWordWrap(True)
+        self.hint.setObjectName("overlayHint")
+        root.addWidget(self.hint)
+        form = QFormLayout()
+        self.controls = {}
+        for name, title, minimum, maximum in (
+            ("scale", "Button size", 70, 160),
+            ("horizontal", "Horizontal", 0, 1000),
+            ("vertical", "Vertical", 0, 1000),
+        ):
+            row = QHBoxLayout()
+            slider = QSlider(Qt.Orientation.Horizontal)
+            slider.setRange(minimum, maximum)
+            slider.setSingleStep(1 if name == "scale" else 5)
+            slider.setAccessibleName(title)
+            value = QLabel()
+            value.setMinimumWidth(62)
+            value.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            row.addWidget(slider, 1)
+            row.addWidget(value)
+            form.addRow(title, row)
+            slider.valueChanged.connect(
+                lambda result, n=name: controller.set_settings(**{n: result})
+            )
+            self.controls[name] = (slider, value)
+        root.addLayout(form)
+        row = QHBoxLayout()
+        reset = QPushButton("Reset layout")
+        reset.clicked.connect(
+            lambda: controller.set_settings(scale=100, horizontal=1000, vertical=500)
+        )
+        row.addWidget(reset)
+        row.addStretch()
+        close = QPushButton("Close")
+        close.clicked.connect(self.close)
+        row.addWidget(close)
+        root.addLayout(row)
+        self.enabled.toggled.connect(lambda value: controller.set_settings(enabled=value))
+        self.locked.toggled.connect(lambda value: controller.set_settings(locked=value))
+
+    def refresh(self):
+        c = self.controller
+        with QSignalBlocker(self.enabled), QSignalBlocker(self.locked):
+            self.enabled.setChecked(c.enabled)
+            self.locked.setChecked(c.locked)
+        for name, (slider, label) in self.controls.items():
+            value = getattr(c, name)
+            with QSignalBlocker(slider):
+                slider.setValue(value)
+            label.setText(f"{value}%" if name == "scale" else f"{value / 10:.1f}%")
+            slider.setEnabled(name == "scale" or not c.locked)
+        self.hint.setText(
+            "Locked: click buttons normally. Unlock to move them on the game or adjust their position."
+            if c.locked
+            else "Unlocked: drag any game button to move the entire group, or use the sliders. Lock to use the buttons again."
+        )

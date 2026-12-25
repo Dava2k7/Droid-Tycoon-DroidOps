@@ -124,3 +124,44 @@ def test_timer_menu_switches(tmp_path, monkeypatch, style):
         QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
         app.processEvents()
         app.setStyle(original_style)
+
+
+def test_modeless_timer_menu_subpanel_switch_and_cleanup(tmp_path, monkeypatch):
+    app = QApplication.instance() or QApplication([])
+    window = QWidget()
+    window.settings = QSettings(str(tmp_path / "modeless.ini"), QSettings.Format.IniFormat)
+    window.drop_btn = QPushButton(window)
+    window.timer_status = QPushButton(window)
+    window._watch_footer_state = "OFF"
+    window.droid_alert = SimpleNamespace(
+        active=False,
+        enabled_pairs={"Kyber Mythic"},
+        saved_target=lambda: None,
+        configure=Mock(return_value=None),
+        start_saved=Mock(),
+        stop=Mock(),
+    )
+    drops = SimpleNamespace(enabled=False, configure=Mock(return_value=None), save=Mock())
+    menu = TimerMenu(window, drops)
+    for name in ("start", "stop", "start_ready", "stop_ready"):
+        monkeypatch.setattr(menu, name, Mock())
+    try:
+        root = menu.open(modeless=True)
+        assert root.isVisible() and QApplication.activeModalWidget() is None
+        menu.mission_button.click()
+        app.processEvents()
+        mission = menu.clock.parentWidget()
+        assert menu.clock is not None and mission.isVisible()
+        assert QApplication.activeModalWidget() is None
+        menu.rebirth_button.click()
+        app.processEvents()
+        assert menu.clock is None and menu.preview is not None
+        assert QApplication.activeModalWidget() is None
+        menu.watch_button.switch.click()
+        assert window.droid_alert.configure.call_args.kwargs.get("modeless") is True
+        root.reject()
+        app.processEvents()
+        assert menu.home is None and menu.preview is None and menu.clock is None
+    finally:
+        window.close()
+        app.processEvents()

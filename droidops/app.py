@@ -59,11 +59,12 @@ if os.name != "nt":
 
 import ctypes
 
-from .droid_alert import DroidAlert, client_area
+from .droid_alert import DroidAlert, FortniteVisibility, client_area
 from .drop_overlay import DropTimers
 from .timer_menu import TimerMenu
 from .playtime_reward import RewardNudge
 from .credit_dialog import CreditDialog
+from .game_button_overlay import GameButtonOverlay
 from .cb23_turn import run_right_stick_turn
 from .xinput_status import TurnObservation
 from .resources import asset_path
@@ -1418,6 +1419,36 @@ class Clicker(QMainWindow):
             self, self.settings, self.drop_btn, foreground_fortnite, client_area, is_fortnite_window
         )
         self.timer_menu = TimerMenu(self, self.drop_timers)
+        self._game_button_visibility = None
+        self.game_buttons = GameButtonOverlay(
+            self,
+            foreground_fortnite,
+            client_area,
+            lambda: user32.GetForegroundWindow(),
+            lambda hwnd: user32.IsWindowVisible(hwnd) and not user32.IsIconic(hwnd),
+            visible_probe=self._button_game_point,
+            locate_game=lambda: self.drop_timers.game_window(),
+            panel_openers={
+                "srb_btn": lambda: open_reference_menu(self, owner=self.game_buttons.dock),
+                "credit_btn": lambda: self.credit_dialog.open_panel(
+                    overlay_parent=self.game_buttons.dock
+                ),
+                "drop_btn": lambda: self.timer_menu.open(
+                    modeless=True, panel_parent=self.game_buttons.dock
+                ),
+                "cb23_btn": lambda: self.configure_cb23(
+                    modeless=True, panel_parent=self.game_buttons.dock
+                ),
+                "watch_status_info_text_btn": lambda: self.droid_alert.configure(
+                    self.game_buttons.dock, modeless=True
+                ),
+                "alert_history_btn": lambda: self.droid_alert.show_history(
+                    modeless=True, parent=self.game_buttons.dock
+                ),
+            },
+            start=not bool(os.environ.get("DROIDOPS_HEALTH_CHECK")),
+        )
+        self.overlay_btn.clicked.connect(self.game_buttons.open_settings)
         # Optional per-user preference. A remembered notification crop follows
         # the Fortnite client and never needs to be redrawn after installation.
         if (
@@ -1431,6 +1462,11 @@ class Clicker(QMainWindow):
         self.hotkey_timer = QTimer(self)
         self.hotkey_timer.timeout.connect(self.poll_hotkey)
         self.hotkey_timer.start(40)
+
+    def _button_game_point(self, hwnd, x, y):
+        if self._game_button_visibility is None:
+            self._game_button_visibility = FortniteVisibility(is_fortnite_window)
+        return self._game_button_visibility.window_at_centre((x, y, x + 1, y + 1)) == hwnd
 
     def build_ui(self):
         base = RootSurface()
@@ -1751,6 +1787,11 @@ class Clicker(QMainWindow):
         self.input_test_btn.clicked.connect(self.test_pulse)
         right_actions = QHBoxLayout()
         right_actions.setContentsMargins(0, 2, 0, 0)
+        self.overlay_btn = QPushButton("OVERLAYS")
+        self.overlay_btn.setObjectName("footerAction")
+        self.overlay_btn.setToolTip("Size, position and lock the Fortnite button overlays")
+        self.overlay_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        right_actions.addWidget(self.overlay_btn, 0, Qt.AlignmentFlag.AlignVCenter)
         right_actions.addWidget(self.input_test_btn, 0, Qt.AlignmentFlag.AlignVCenter)
         footer.addLayout(right_actions)
         self.alert_history_btn = QPushButton("HISTORY  0")
@@ -1764,6 +1805,7 @@ class Clicker(QMainWindow):
         right_actions.addWidget(self.alert_history_btn, 0, Qt.AlignmentFlag.AlignVCenter)
         for button in (
             self.watch_status_info_text_btn,
+            self.overlay_btn,
             self.input_test_btn,
             self.alert_history_btn,
         ):
@@ -2246,10 +2288,10 @@ class Clicker(QMainWindow):
         self.orb.set_mode("active")
         self.badge.setText("ACTIVE")
 
-    def configure_cb23(self):
+    def configure_cb23(self, *, modeless=False, panel_parent=None):
         if self.running or not self.input_test_btn.isEnabled() or not self.connect_pad():
             return
-        dialog = QDialog(self)
+        dialog = QDialog(panel_parent if panel_parent is not None else self)
         dialog.setWindowTitle("CB-23 Mission Loop")
         form = QFormLayout(dialog)
         instructions = QLabel(
@@ -2326,6 +2368,11 @@ class Clicker(QMainWindow):
             actions.addWidget(button)
         form.addRow(actions)
         dialog.setMinimumWidth(490)
+        if modeless:
+            dialog.setWindowModality(Qt.WindowModality.NonModal)
+            dialog.finished.connect(lambda *_: dialog.deleteLater())
+            dialog.show()
+            return dialog
         dialog.exec()
 
     def launch_saved_cb23(self, settings, test_turn):
@@ -2722,7 +2769,10 @@ class Clicker(QMainWindow):
         guide.exec()
 
     def credit_state(self, armed, caption):
-        self.credit_btn.setText(caption)
+        self.credit_btn.setText("CREDIT TARGET")
+        self.credit_btn.setToolTip(
+            caption if armed else "Preview your balance or arm PC shutdown at a credit target"
+        )
         self.credit_btn.role = "danger" if armed else "secondary"
         self.credit_btn.update()
         self.stop_btn.setEnabled(self.running or armed)
@@ -2730,6 +2780,15 @@ class Clicker(QMainWindow):
     def stop(self):
         if self.credit_dialog.target:
             self.credit_dialog.cancel()
+        self._stop_running_action()
+
+    def stop_auto_scrap(self):
+        # The Auto Scrap toggle only stops that session, never the separately
+        # armed shutdown or another action. F8 retains its existing emergency stop.
+        if self.running and self.count_label.text() == "PULSES SENT":
+            self._stop_running_action()
+
+    def _stop_running_action(self):
         self.stop_event.set()
         self.mono.set_running(False)
         if self.running:
@@ -2796,6 +2855,7 @@ class Clicker(QMainWindow):
                 window_taskbar_properties(hwnd, [(5, None), (4, None), (3, None), (2, None)])
             except Exception as exc:
                 self._gui_lag_log.warning("Taskbar identity cleanup failed: %s", exc)
+        self.game_buttons.close()
         close_references(self)
         self.timer_menu.close()
         self.drop_timers.close()

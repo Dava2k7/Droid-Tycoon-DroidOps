@@ -31,6 +31,8 @@ from .credit_target import (
     parse_target,
 )
 from .resources import asset_path
+from .lobby_detection import LobbyGuard, LobbyScan, MAX_GAP
+from .shutdown_overlay import ShutdownOverlay, watch_protection
 
 
 def request_shutdown():
@@ -72,9 +74,11 @@ QDialog#credit QPushButton#arm:hover { background: #c82045; }
 class CreditDialog(QDialog):
     reading = Signal(object, object, float, str)
     state_changed = Signal(bool, str)
+    lobby_audio_ready = Signal(object, str, object)
 
     def __init__(self, parent):
         super().__init__(parent)
+        self.dashboard = parent
         self.setObjectName("credit")
         self.setWindowTitle("DroidOps | Credit Target | Live reader")
         self.setStyleSheet(STYLE)
@@ -82,6 +86,12 @@ class CreditDialog(QDialog):
         self.target = None
         self.session = None
         self.armed_at = 0
+        self.armed_event = threading.Event()
+        self.lobby = None
+        self.game_bounds = None
+        self.lobby_protected = ()
+        self.shutdown_overlay = ShutdownOverlay(lambda: self.cancel())
+        self.lobby_audio_ready.connect(self._play_lobby_audio)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(25, 22, 25, 24)
         layout.setSpacing(11)
@@ -130,7 +140,9 @@ class CreditDialog(QDialog):
         label(
             "Save your work first. After three readings at or above the target, "
             "you have 60 seconds to cancel before Windows forces apps to close. "
-            "F8 also stops automation and cancels shutdown."
+            "A confirmed return to the lobby also starts the cancellable warning. "
+            "Closing this window keeps an armed target watching in the background. "
+            "F8 stops automation and cancels shutdown."
         )
         layout.addSpacing(4)
         row = QHBoxLayout()
@@ -149,12 +161,17 @@ class CreditDialog(QDialog):
         self.watchdog.setInterval(250)
         self.watchdog.timeout.connect(self._check_time)
 
-    def open_panel(self):
+    def open_panel(self, *, overlay_parent=None):
+        owner = overlay_parent if overlay_parent is not None else self.dashboard
+        if self.parentWidget() is not owner:
+            self.setParent(owner, Qt.WindowType.Dialog)
+            if overlay_parent is None:
+                self.move(owner.frameGeometry().center() - self.rect().center())
         self.show()
         self.raise_()
         self.activateWindow()
         if self.session is not None:
-            return
+            return self
         token = self.session = threading.Event()
         self.balance.setText("Looking for Fortnite")
         self.preview.setText("Checking the lower-left corner of Fortnite.")
@@ -165,13 +182,14 @@ class CreditDialog(QDialog):
                     self.reading.emit(token, result, stamp, "")
 
             try:
-                monitor_balance(token, publish)
+                monitor_balance(token, publish, self.armed_event)
             except Exception:
                 if not token.is_set():
                     self.reading.emit(token, None, time.monotonic(), "Capture unavailable")
 
         threading.Thread(target=scan, name="CreditTarget", daemon=True).start()
         self.watchdog.start()
+        return self
 
     def _preview_target(self):
         try:
@@ -203,6 +221,8 @@ class CreditDialog(QDialog):
             return
         self.armed_at = time.monotonic()
         self.target = Target(value)
+        self.lobby = LobbyGuard(WARNING_SECONDS)
+        self.armed_event.set()
         self.amount.setEnabled(False)
         self.unit.setEnabled(False)
         self.action.setText("Cancel shutdown")
@@ -212,6 +232,10 @@ class CreditDialog(QDialog):
 
     def cancel(self, message="Cancelled. Shutdown is off."):
         self.target = None
+        self.armed_event.clear()
+        self.lobby = None
+        self._cancel_lobby_audio()
+        self.shutdown_overlay.hide()
         self.amount.setEnabled(True)
         self.unit.setEnabled(True)
         self.action.setText("Arm PC shutdown")
@@ -221,6 +245,41 @@ class CreditDialog(QDialog):
         self.state_changed.emit(False, "CREDIT TARGET")
         if not self.isVisible():
             self._end_scan()
+
+    def _cancel_lobby_audio(self):
+        app = QApplication.instance()
+        if app is not None and hasattr(app, "_alert_audio"):
+            app._alert_audio.cancel("lobby-guard", stop=True)
+
+    def _queue_lobby_audio(self, event):
+        from .lobby_audio import render_alert
+
+        guard = self.lobby
+        self._cancel_lobby_audio()
+
+        def render():
+            try:
+                clip = render_alert(event)
+            except (OSError, ValueError):
+                clip = None
+            self.lobby_audio_ready.emit(guard, event, clip)
+
+        threading.Thread(target=render, name="LobbyVoice", daemon=True).start()
+
+    def _play_lobby_audio(self, guard, event, clip):
+        if guard is None or guard is not self.lobby:
+            return
+        from .alert_audio import audio
+
+        def valid():
+            return guard is self.lobby and (
+                guard.deadline is not None
+                if event == "recognised"
+                else guard.warned and guard.deadline is None
+            )
+
+        if valid():
+            audio().enqueue("lobby-guard", clip, valid)
 
     def _end_scan(self):
         self.watchdog.stop()
@@ -233,6 +292,22 @@ class CreditDialog(QDialog):
             self.hide()
         else:
             self.reject()
+
+    def closeEvent(self, event):
+        # The window X is navigation, not an explicit shutdown cancellation.
+        # The dashboard's own closeEvent calls reject() directly to disarm.
+        if self.target is not None:
+            self.hide()
+            event.ignore()
+            return
+        super().closeEvent(event)
+
+    def keyPressEvent(self, event):
+        if self.target is not None and event.key() == Qt.Key.Key_Escape:
+            self.hide()
+            event.accept()
+            return
+        super().keyPressEvent(event)
 
     def reject(self):
         self.cancel("Preview only. Shutdown is off.")
@@ -250,9 +325,13 @@ class CreditDialog(QDialog):
             self._end_scan()
             return
         status = "Waiting for credits"
+        lobby_scan = None
         if now - stamp > 2:
             result = BalanceScan(None, "Reading delayed")
         if isinstance(result, BalanceScan):
+            lobby_scan = result.lobby
+            self.game_bounds = result.game_bounds
+            self.lobby_protected = lobby_scan.protected if lobby_scan else ()
             status = result.status
             if result.preview:
                 image = QImage(result.preview, 288, 56, 288 * 3, QImage.Format.Format_RGB888)
@@ -272,30 +351,55 @@ class CreditDialog(QDialog):
             return
         value = credits(*result, reading=True) if result else None
         previous = self.target.deadline
-        if self.target.observe(value, stamp):
+        lobby_event = None
+        if self.lobby is not None:
+            old_deadline, old_warned = self.lobby.deadline, self.lobby.warned
+            lobby_event = self.lobby.observe(value is not None, lobby_scan or LobbyScan(), stamp)
+            if (old_deadline is not None and self.lobby.deadline is None) or (
+                old_warned and not self.lobby.warned
+            ):
+                self._cancel_lobby_audio()
+        if self.target.observe(value, stamp) or lobby_event == "shutdown":
             self.cancel("Requesting Windows shutdown.")
             self._end_scan()
-            self.parent().stop()
+            self.dashboard.stop()
             try:
                 request_shutdown()
             except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
                 self.state.setText(f"Shutdown failed. {exc}")
             return
+        if lobby_event == "recognised":
+            self.lobby.deadline = now + WARNING_SECONDS
+            self.dismiss.setEnabled(False)
+            self._show_warning(WARNING_SECONDS, True)
+            QApplication.alert(self, 60000)
+            self._queue_lobby_audio(lobby_event)
+        elif lobby_event == "not_detected":
+            self._queue_lobby_audio(lobby_event)
+            QApplication.alert(self, 30000)
+        if self.lobby and self.lobby.deadline is not None:
+            self._check_time()
+            return
         if self.target.deadline is None:
+            self.shutdown_overlay.hide()
             self.dismiss.setEnabled(True)
             self.state_changed.emit(True, "TARGET ARMED" if result else "NO READING")
             if self.target.count:
                 self.state.setText(f"Checking target  •  {self.target.count} of {CONFIRMATIONS}")
             elif result:
                 self.state.setText("Armed. Balance below target.")
+            elif self.lobby and self.lobby.confirmed_since is not None:
+                self.state.setText("Confirming lobby menu. Shutdown remains armed.")
+            elif self.lobby and self.lobby.warned:
+                self.state.setText("Lobby menu not detected. Shutdown remains armed.")
+                self.state_changed.emit(True, "LOBBY NOT DETECTED")
             else:
                 self.state.setText(f"Armed. {status}. Countdown paused.")
         elif previous is None:
             # Start the warning from when it is actually shown, not the frame time.
             self.target.deadline = now + WARNING_SECONDS
             self.dismiss.setEnabled(False)
-            self.showNormal()
-            self.raise_()
+            self._show_warning(WARNING_SECONDS, False)
             QApplication.alert(self, 60000)
             from .alert_audio import audio
 
@@ -305,14 +409,50 @@ class CreditDialog(QDialog):
             )
             self._check_time()
 
+    def _show_warning(self, seconds, lobby):
+        protected = self.lobby_protected
+        watch = getattr(self.dashboard, "droid_alert", None)
+        if watch is not None:
+            try:
+                from .droid_alert import WATCH_MARGIN
+
+                protected = tuple(protected) + watch_protection(
+                    self.game_bounds, watch.saved_target(), WATCH_MARGIN
+                )
+            except (AttributeError, RuntimeError, ValueError):
+                pass
+        if not self.shutdown_overlay.present(seconds, lobby, self.game_bounds, protected):
+            if not self.isVisible():
+                self.showNormal()
+                self.raise_()
+
     def _check_time(self):
-        if not self.target or self.target.deadline is None:
+        if not self.target:
             return
         now = time.monotonic()
+        if self.lobby and self.lobby.deadline is not None:
+            if now - self.lobby.last > MAX_GAP:
+                self.lobby.deadline = self.lobby.confirmed_since = None
+                self._cancel_lobby_audio()
+                self.shutdown_overlay.hide()
+                self.dismiss.setEnabled(True)
+                self.state.setText("Lobby reading lost. Shutdown warning cancelled; still armed.")
+                self.state_changed.emit(True, "TARGET ARMED")
+                return
+            seconds = max(0, math.ceil(self.lobby.deadline - now))
+            self._show_warning(seconds, True)
+            self.state.setText(
+                f"Lobby menu recognised. Shutdown in {seconds} seconds. Cancel or press F8."
+            )
+            self.state_changed.emit(True, f"SHUTDOWN  {seconds}s")
+            return
+        if self.target.deadline is None:
+            return
         if now - self.target.last > 3:
             self.cancel("Credit readings stopped. Shutdown cancelled.")
             return
         seconds = max(0, math.ceil(self.target.deadline - now))
+        self._show_warning(seconds, False)
         self.state.setText(
             f"Forced shutdown in {seconds} seconds. Use Cancel shutdown or press F8."
         )

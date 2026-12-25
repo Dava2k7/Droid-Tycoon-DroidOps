@@ -29,9 +29,13 @@ Enter a positive number and select a unit. Each step is 1,000 times larger. Choo
 
 For 1.7 million, enter **1.7** and choose **M – Million**. You can also paste **1.7M**, **1.7 million** or **1,700,000 credits**. A typed unit overrides the dropdown when you finish editing. Check the full credit total underneath before arming. Abbreviated amounts accept up to two decimal places. DroidOps compares the displayed balance, which may be rounded by the game. A higher value also qualifies.
 
-Save your work before choosing **Arm PC shutdown**. If the balance is already high enough the countdown can start immediately after verification. Select **Watch in background** to hide the panel. Closing it with X or Escape disarms the target. Three consecutive qualifying readings start a 60-second warning. If the balance drops below target or becomes unreadable, the warning resets and scanning continues. A stalled scanner cancels a pending shutdown.
+Save your work before choosing **Arm PC shutdown**. If the balance is already high enough the countdown can start immediately after verification. Select **Watch in background** to hide the panel. Closing it with X or Escape hides the window while the target remains armed. Three consecutive qualifying readings start a 60-second warning. If the balance drops below target or becomes unreadable, the warning resets and scanning continues. A stalled scanner cancels a pending shutdown. If an armed session returns to a clearly recognised Droid Tycoon lobby, a spoken notification and 60-second cancellable shutdown warning start instead. Unrecognised lobby status produces an alert rather than a shutdown.
 
-**Cancel shutdown** leaves Auto Scrap running. **Stop** or **F8** cancels shutdown and stops controller automation. Closing DroidOps cancels the target. Nothing is armed on the next launch. After the warning, a fresh qualifying reading requests a forced Windows shutdown. Open apps can close without saving, so save your work before arming shutdown. Screen recognition can be wrong, especially after game interface changes.
+**Cancel shutdown** leaves Auto Scrap running. **Stop** or **F8** cancels shutdown and stops controller automation. Closing DroidOps cancels the target. Nothing is armed on the next launch. After the warning, a fresh qualifying balance or confirmed lobby reading requests a forced Windows shutdown. Open apps can close without saving, so save your work before arming shutdown. Screen recognition can be wrong, especially after game interface changes.
+
+## In-game Overlays
+
+Select **Overlays** in the app footer to enable the quick-access buttons, adjust their size, unlock and drag them into place, then lock the position. In windowed or borderless Fortnite, select **DroidOps Overlays** when Alt-Tabbing to use the buttons. Pop-ups open beside the overlay; buttons on the dashboard open their panels normally. Active controls appear red. Clicking Auto Scrap again stops that action without disarming Credit Target.
 
 ## SRB Path/Fusion
 

@@ -347,8 +347,8 @@ class DropTimers:
         self.update_button()
         self.update()
 
-    def configure(self):
-        dialog = QDialog(self.parent)
+    def configure(self, *, modeless=False, parent=None):
+        dialog = QDialog(parent if parent is not None else self.parent)
         dialog.setObjectName("dropSettings")
         dialog.setWindowTitle("DroidOps | Droid Drop Timer")
         dialog.setStyleSheet(STYLE)
@@ -463,12 +463,21 @@ class DropTimers:
         reset.clicked.connect(reset_values)
         buttons.accepted.connect(apply)
         self.update()
-        try:
-            dialog.exec()
-        finally:
+
+        def cleanup(*_):
             self.preview = None
             self.preview_advance = None
             dialog.deleteLater()
+
+        if modeless:
+            dialog.setWindowModality(Qt.WindowModality.NonModal)
+            dialog.finished.connect(cleanup)
+            dialog.show()
+            return dialog
+        try:
+            dialog.exec()
+        finally:
+            cleanup()
 
     def close(self):
         self.cancel_reminders()

@@ -4,9 +4,9 @@
 
 DroidOps is my Windows companion app for Droid Tycoon. It brings Droid Watch rarity alerts, Drop Timers, Credit Target, Auto Scrap and the CB-23 mission loop into one desktop window.
 
-**Current version: 1.0.68 · Work In Progress · MIT open source**
+**Current version: 1.0.69 · Work In Progress · MIT open source**
 
-![Danksy DroidOps 1.0.66 dashboard with the SRB Path/Fusion button and live Droid Watch status](docs/assets/droidops-1.0.66/dashboard.png)
+![Danksy DroidOps 1.0.69 dashboard with the SRB Path/Fusion button and live Droid Watch status](docs/assets/droidops-1.0.69/dashboard.png)
 
 [See the individual feature windows](#screenshots)
 
@@ -16,9 +16,19 @@ DroidOps is my Windows companion app for Droid Tycoon. It brings Droid Watch rar
 
 If DroidOps has been useful to you, you’re welcome to buy me a pint. Completely optional — DroidOps stays free. Cheers!
 
+## New in 1.0.69
+
+**In-game button overlays:** Open the app's controls alongside Fortnite without bringing the main dashboard forward. Use **Overlays** to enable, resize, position and lock the translucent buttons. Active controls turn red; pop-ups open beside the buttons.
+
+![DroidOps 1.0.69 overlay demonstration](docs/assets/droidops-1.0.69/overlay-demo.gif)
+
+**Armed shutdown protection:** If a server reset sends you back to the recognised Droid Tycoon lobby while Credit Target is armed, DroidOps announces the lobby and begins its cancellable 60-second shutdown countdown. If the lobby cannot be verified, it alerts you instead of guessing. Save open work before arming; shutdown is off by default.
+
+![DroidOps 1.0.69 lobby shutdown warning](docs/assets/droidops-1.0.69/lobby-shutdown-warning.png)
+
 ## Download and install
 
-Open this repository's **Releases** section and download **Danksy_DroidOps_1.0.68_Windows_Setup.exe** from the release assets. Run it, follow Setup, and restart Windows if prompted. Then open DroidOps from the desktop or Start menu.
+Open this repository's **Releases** section and download **Danksy_DroidOps_1.0.69_Windows_Setup.exe** from the release assets. Run it, follow Setup, and restart Windows if prompted. Then open DroidOps from the desktop or Start menu.
 
 Setup includes its own Python runtime, application libraries, OCR models, voices, alarms and artwork. It installs the bundled ViGEmBus virtual Xbox controller driver if it is missing. You do not need to install Python, run a BAT file or download dependencies separately to use the installed app.
 
@@ -28,9 +38,10 @@ GitHub's **Source code** downloads are for the source project. Choose the **Wind
 
 ## What it does
 
+- **In-game Overlays:** adjustable, lockable quick-access buttons and adjacent pop-ups over the Fortnite window.
 - **Droid Watch:** monitor a selected Sandcrawler notification area with quicker screen capture and announce the exact variant and rarity you have ticked in the new Courtney voice.
 - **Drop Timers:** watch the scheduled Kyber, Mythic and Stellar countdowns, even when Fortnite is out of focus. Enable optional one-minute Courtney voice reminders for each drop.
-- **Credit Target:** preview your displayed balance and set a credit goal, with optional forced PC shutdown and a cancellable 60-second warning.
+- **Credit Target:** preview your displayed balance and set a credit goal, with optional forced PC shutdown and a cancellable 60-second warning, including recognised lobby returns while armed.
 - **Auto Scrap:** repeat a selected controller input with saved interval and pulse settings. The Playtime Reward check pauses optional nudges when a claim is available or the timer can't be read.
 - **CB-23 Loop:** run the saved mission sequence, with adjustable camera timing and a separate left-turn test.
 - **SRB Path/Fusion:** browse six cycle paths and the fusion recipe guide in independent windows with fit, zoom and drag-to-pan controls.
@@ -43,67 +54,71 @@ GitHub's **Source code** downloads are for the source project. Choose the **Wind
 
 ## Screenshots
 
-The Droid Watch screenshot is refreshed from 1.0.67; the other feature windows show the unchanged 1.0.66 interface. Actual Qt interface, rendered in an isolated test environment with no game running. Windows fonts and window borders may differ.
+All feature screenshots are refreshed from 1.0.69. Actual Qt interface, rendered in an isolated test environment with no game running. Windows fonts and window borders may differ.
+
+### In-game Overlays
+
+![DroidOps 1.0.69 Overlay settings](docs/assets/droidops-1.0.69/overlay-settings.png)
 
 ### SRB Path/Fusion
 
-![DroidOps 1.0.66 SRB Path/Fusion menu](docs/assets/droidops-1.0.66/srb-menu.png)
+![DroidOps 1.0.69 SRB Path/Fusion menu](docs/assets/droidops-1.0.69/srb-menu.png)
 
 ### Timers/Alerts
 
 Open any of the four tools' settings by clicking its row. The green/grey switch on the right enables or disables it directly.
 
-![DroidOps 1.0.66: Timers/Alerts](docs/assets/droidops-1.0.66/timers-alerts.png)
+![DroidOps 1.0.69: Timers/Alerts](docs/assets/droidops-1.0.69/timers-alerts.png)
 
 ### Droid Drop Timer
 
 Set the Kyber, Mythic and Stellar schedules, timing adjustment, overlay position and individual one-minute voice reminders.
 
-![DroidOps 1.0.66: Droid Drop Timer](docs/assets/droidops-1.0.66/droid-drop-timer.png)
+![DroidOps 1.0.69: Droid Drop Timer](docs/assets/droidops-1.0.69/droid-drop-timer.png)
 
-![Kyber, Mythic and Stellar countdown overlay](docs/assets/droidops-1.0.66/drop-overlay.png)
+![Kyber, Mythic and Stellar countdown overlay](docs/assets/droidops-1.0.69/drop-overlay.png)
 
 ### World Mission Timer
 
 Pick how much time should remain when the voice alert plays.
 
-![DroidOps 1.0.66: World Mission Timer](docs/assets/droidops-1.0.66/world-mission.png)
+![DroidOps 1.0.69: World Mission Timer](docs/assets/droidops-1.0.69/world-mission.png)
 
 ### Rebirth Alert
 
 Enable the alert for the green READY! prompt or test its voice.
 
-![DroidOps 1.0.66: Rebirth Alert](docs/assets/droidops-1.0.66/rebirth-alert.png)
+![DroidOps 1.0.69: Rebirth Alert](docs/assets/droidops-1.0.69/rebirth-alert.png)
 
 ### Droid Watch and voice alerts
 
 Choose the variants and rarities to announce, and test the voice and alarm.
 
-![DroidOps 1.0.67: Droid Watch and voice alerts](docs/assets/droidops-1.0.67/droid-watch.png)
+![DroidOps 1.0.69: Droid Watch and voice alerts](docs/assets/droidops-1.0.69/droid-watch.png)
 
 ### Credit Target
 
 Set the credit target and its unit. PC shutdown stays off until explicitly armed.
 
-![DroidOps 1.0.66: Credit Target](docs/assets/droidops-1.0.66/credit-target.png)
+![DroidOps 1.0.69: Credit Target](docs/assets/droidops-1.0.69/credit-target.png)
 
 ### Auto Scrap
 
-The Auto Scrap controls are on the dashboard rather than in a separate window.
+Auto Scrap is configured on the dashboard and can also be toggled from the in-game overlay.
 
-![DroidOps 1.0.66: Auto Scrap](docs/assets/droidops-1.0.66/dashboard.png)
+![DroidOps 1.0.69: Auto Scrap](docs/assets/droidops-1.0.69/dashboard.png)
 
 ### CB-23 Loop
 
 View the mission timing, controller inputs and camera-turn settings.
 
-![DroidOps 1.0.66: CB-23 Loop](docs/assets/droidops-1.0.66/cb23-loop.png)
+![DroidOps 1.0.69: CB-23 Loop](docs/assets/droidops-1.0.69/cb23-loop.png)
 
 ### Session History
 
 Review Droid Watch alerts from the current session.
 
-![DroidOps 1.0.66: Session History](docs/assets/droidops-1.0.66/session-history.png)
+![DroidOps 1.0.69: Session History](docs/assets/droidops-1.0.69/session-history.png)
 
 ## Quick guides
 
@@ -117,7 +132,7 @@ Open a feature for the steps. See the [full user guide](docs/USER_GUIDE.md) for 
 <li>Tick the combinations you want and select <strong>Start Watching</strong>. Keep the notification area visible, even when the game is out of focus. The optional voice warning tells you once when the area cannot be seen.</li>
 </ol>
 
-<p><a href="docs/assets/droidops-1.0.67/droid-watch.png">Droid Watch screenshot</a></p>
+<p><a href="docs/assets/droidops-1.0.69/droid-watch.png">Droid Watch screenshot</a></p>
 
 </details>
 
@@ -138,7 +153,7 @@ Open a feature for the steps. See the [full user guide](docs/USER_GUIDE.md) for 
 <li>The Playtime Reward check pauses stick nudges if a reward is ready or the timer can't be read. It does not stop the selected input or claim the reward.</li>
 </ol>
 
-<p><a href="docs/assets/droidops-1.0.66/dashboard.png">Dashboard screenshot</a></p>
+<p><a href="docs/assets/droidops-1.0.69/dashboard.png">Dashboard screenshot</a></p>
 
 </details>
 
@@ -159,7 +174,7 @@ Open a feature for the steps. See the [full user guide](docs/USER_GUIDE.md) for 
 <li>Shutdown is off by default. Save your work before arming it. A qualifying balance starts a cancellable 60-second warning after three matching or higher readings. Use <strong>Cancel shutdown</strong> to disarm it without stopping Auto Scrap.</li>
 </ol>
 
-<p><a href="docs/assets/droidops-1.0.66/credit-target.png">Credit Target screenshot</a></p>
+<p><a href="docs/assets/droidops-1.0.69/credit-target.png">Credit Target screenshot</a></p>
 
 </details>
 
@@ -213,7 +228,7 @@ In a controlled capture test on one Windows PC, median frame acquisition fell fr
 - Open **SRB Path/Fusion** for six cycle paths and the **Fusion Recipe Guide**. Images open at 100%; the window fits the image where your monitor allows. Double-click for 200% or 100%, use **+**, **−** or **Fit**, and hold the left mouse button to drag the image.
 - **Droid Watch Info** now shows live status in the footer, with the circled info guide on its right. Open Droid Watch settings from **Timers/Alerts** or the footer.
 
-![DroidOps 1.0.66 SRB Path/Fusion menu with six cycle options and the Fusion Recipe Guide](docs/assets/droidops-1.0.66/srb-menu.png)
+![DroidOps 1.0.69 SRB Path/Fusion menu with six cycle options and the Fusion Recipe Guide](docs/assets/droidops-1.0.69/srb-menu.png)
 
 ## What’s new in 1.0.58
 
@@ -238,7 +253,7 @@ In a controlled capture test on one Windows PC, median frame acquisition fell fr
 
 Drop Timers adds an optional click-through countdown strip for Kyber, Mythic and Stellar. It counts down to the scheduled time using your PC's clock; it does not detect live spawns.
 
-![DroidOps Drop Timers showing Kyber, Mythic and Stellar countdowns](docs/assets/droidops-1.0.66/drop-overlay.png)
+![DroidOps Drop Timers showing Kyber, Mythic and Stellar countdowns](docs/assets/droidops-1.0.69/drop-overlay.png)
 
 [1.0.56 release notes](docs/RELEASE_NOTES_1.0.56.md)
 
@@ -247,13 +262,13 @@ Drop Timers adds an optional click-through countdown strip for Kyber, Mythic and
 - **Credit Target:** Preview the on-screen credit balance and set a target in whole credits, K, M, B, T, Qa or Qt. No controller connection is needed. Optional PC shutdown is off by default; if explicitly armed, it gives a cancellable 60-second countdown when repeated readings meet the target. Save your work before arming it. It reads the rounded balance shown by the game, not hidden digits.
 - **Auto Scrap Playtime Reward check:** Optional nudges now pause if the reward is ready to claim or the timer can't be read. Claiming the reward is manual.
 
-![Credit Target waiting for the game with shutdown off](docs/assets/droidops-1.0.66/credit-target.png)
+![Credit Target waiting for the game with shutdown off](docs/assets/droidops-1.0.69/credit-target.png)
 
 [1.0.55 release notes](docs/RELEASE_NOTES_1.0.55.md)
 
 ## Droid Watch
 
-![Droid Watch variant and rarity settings](docs/assets/droidops-1.0.67/droid-watch.png)
+![Droid Watch variant and rarity settings](docs/assets/droidops-1.0.69/droid-watch.png)
 
 Open **Timers/Alerts → Droid Watch**, or use **Droid Watch Info** in the footer, set the notification window and tick the combinations you want. Keep the complete notification visible, including the variant and rarity beside the droid name. The saved selection follows the Fortnite window.
 

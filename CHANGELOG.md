@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.69
+
+- Adjustable translucent in-game quick-access overlays with adjacent pop-ups and red active states.
+- Armed Credit Target recognises a return to the Droid Tycoon lobby after a server reset and presents a cancellable shutdown warning. Unverified lobby states produce an alert instead.
+
 ## 1.0.67
 
 - All 45 Droid Watch alerts now announce the detected droid first, play a four-second chime, repeat the full announcement and play a final four-second chime before stopping.

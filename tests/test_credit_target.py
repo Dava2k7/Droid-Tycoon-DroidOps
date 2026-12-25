@@ -189,6 +189,55 @@ class CreditTests(unittest.TestCase):
             parent.close()
             qt.processEvents()
 
+    def test_window_close_and_escape_keep_armed_target_and_countdown(self):
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+        from PySide6.QtWidgets import QApplication, QWidget
+        from droidops import credit_dialog
+
+        qt = QApplication.instance() or QApplication([])
+        parent = QWidget()
+        parent.stop = Mock()
+        ui = credit_dialog.CreditDialog(parent)
+        clock = SimpleNamespace(now=10)
+        with (
+            patch.object(credit_dialog, "request_shutdown") as shutdown,
+            patch.object(credit_dialog, "time", SimpleNamespace(monotonic=lambda: clock.now)),
+        ):
+            session = threading.Event()
+            ui.session = session
+            ui.show()
+            ui.amount.setText("1.19")
+            ui._toggle()
+            target = ui.target
+            ui.close()
+            self.assertFalse(ui.isVisible())
+            self.assertIs(ui.target, target)
+            self.assertIs(ui.session, session)
+            self.assertFalse(session.is_set())
+            self.assertTrue(ui.armed_event.is_set())
+            # Reopening does not recreate or disarm an existing target.
+            ui.open_panel()
+            self.assertIs(ui.target, target)
+            QTest.keyClick(ui, Qt.Key.Key_Escape)
+            self.assertFalse(ui.isVisible())
+            self.assertIs(ui.target, target)
+            for _ in range(3):
+                clock.now += 1
+                ui._receive(session, BalanceScan(("1.20", "Qt"), "Live balance"), clock.now, "")
+            self.assertIsNotNone(target.deadline)
+            ui.close()
+            self.assertIs(ui.target, target)
+            self.assertIsNotNone(target.deadline)
+            shutdown.assert_not_called()
+            # Explicit cancel and app-level reject still disarm.
+            ui.cancel()
+            self.assertIsNone(ui.target)
+            self.assertTrue(session.is_set())
+            ui.reject()
+        parent.close()
+        qt.processEvents()
+
 
 if __name__ == "__main__":
     unittest.main()

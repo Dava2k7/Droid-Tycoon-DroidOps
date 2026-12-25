@@ -328,10 +328,18 @@ def open_reference(parent, title, filename):
     _show(parent, filename, dlg)
 
 
-def open_reference_menu(parent):
-    if _raise_existing(parent, "menu"):
-        return
-    dlg = QDialog(parent)
+def open_reference_menu(parent, *, owner=None):
+    target_owner = owner if owner is not None else parent
+    existing = getattr(parent, "_references", {}).get("menu")
+    if existing is not None:
+        if existing.parentWidget() is not target_owner:
+            existing.setParent(target_owner, Qt.WindowType.Dialog)
+            if owner is None:
+                existing.move(target_owner.frameGeometry().center() - existing.rect().center())
+            existing.show()
+        _raise_existing(parent, "menu")
+        return existing
+    dlg = QDialog(target_owner)
     dlg.setObjectName("srbReference")
     dlg.setWindowTitle("DroidOps | SRB Path/Fusion")
     dlg.setStyleSheet(STYLE)
@@ -360,3 +368,4 @@ def open_reference_menu(parent):
     close.clicked.connect(dlg.accept)
     root.addWidget(close, 0, Qt.AlignmentFlag.AlignRight)
     _show(parent, "menu", dlg)
+    return dlg

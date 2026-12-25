@@ -1,6 +1,6 @@
 """Read the displayed credit balance and qualify a one-shot PC shutdown."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
 import re
 import time
@@ -248,6 +248,8 @@ class BalanceScan:
     result: tuple[str, str] | None
     status: str
     preview: bytes = b""
+    lobby: object = None
+    game_bounds: tuple | None = None
 
 
 def scan_balance(frame, ocr):
@@ -316,7 +318,26 @@ def capture_balance(screen, window, bounds, visibility, ocr):
     return scan_balance(frame, ocr)
 
 
-def monitor_balance(stop, publish):
+def capture_lobby(screen, window, bounds, visibility, ocr):
+    """Capture only the game client, and reject words obscured by other apps."""
+    import numpy as np
+    from .lobby_detection import LobbyScan, scan_lobby
+
+    left, top, right, bottom = bounds
+    width, height = right - left, bottom - top
+
+    def visible(word):
+        x = left + round(word.x * width)
+        y = top + round(word.y * height)
+        return visibility.window_at_centre((x, y, x + 1, y + 1)) == window
+
+    frame = np.asarray(screen.grab(bounds))
+    if frame.shape[:2] != (height, width):
+        return LobbyScan()
+    return scan_lobby(frame, ocr, visible)
+
+
+def monitor_balance(stop, publish, armed=None):
     """Capture only while previewing or armed, following the visible game client."""
     from mss import MSS
     from tesserocr import PSM, PyTessBaseAPI
@@ -338,6 +359,7 @@ def monitor_balance(stop, publish):
     with (
         MSS() as screen,
         PyTessBaseAPI(path=str(asset_path("tessdata")), psm=PSM.SINGLE_LINE) as ocr,
+        PyTessBaseAPI(path=str(asset_path("tessdata")), psm=PSM.SPARSE_TEXT) as lobby_ocr,
     ):
         while not stop.is_set():
             # Ignore launcher and helper windows belonging to the same process.
@@ -353,6 +375,19 @@ def monitor_balance(stop, publish):
                 scan = capture_balance(screen, window, bounds, visibility, ocr)
             else:
                 scan = BalanceScan(None, "Fortnite not visible")
+            if armed is not None and armed.is_set() and scan.result is None:
+                from .lobby_detection import LobbyScan
+
+                try:
+                    lobby = (
+                        capture_lobby(screen, window, bounds, visibility, lobby_ocr)
+                        if bounds
+                        else LobbyScan()
+                    )
+                except (OSError, RuntimeError, ValueError):
+                    lobby = LobbyScan()
+                scan = replace(scan, lobby=lobby)
+            scan = replace(scan, game_bounds=bounds)
             if not stop.is_set():
                 publish(scan, stamp)
             stop.wait(0.75)
