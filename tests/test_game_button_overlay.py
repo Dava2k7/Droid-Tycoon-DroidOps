@@ -269,7 +269,18 @@ def test_unlocked_drag_uses_physical_bounds_and_does_not_click():
             globalPosition=lambda: QPointF(x, y),
         )
 
-    with patch("droidops.game_button_overlay.place_native", return_value=True):
+    # Synthetic events have no corresponding real Win32 cursor motion.
+    # Inject the physical coordinates supplied by the test event on every OS.
+    with (
+        patch("droidops.game_button_overlay.place_native", return_value=True),
+        patch(
+            "droidops.game_button_overlay.cursor_position",
+            side_effect=lambda evt: (
+                round(evt.globalPosition().x()),
+                round(evt.globalPosition().y()),
+            ),
+        ),
+    ):
         try:
             overlay.set_settings(locked=False)
             button = overlay.dock.buttons["start_btn"]
