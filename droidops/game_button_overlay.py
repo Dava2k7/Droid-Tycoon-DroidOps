@@ -11,6 +11,7 @@ import weakref
 
 from PySide6.QtCore import QObject, QEvent, QTimer, Qt, QSignalBlocker, Signal
 from .checkbox_style import alert_checkbox_style
+from PySide6.QtGui import QFont, QFontMetrics
 
 from PySide6.QtWidgets import (
     QApplication,
@@ -23,6 +24,9 @@ from PySide6.QtWidgets import (
     QSlider,
     QHBoxLayout,
     QFormLayout,
+    QFrame,
+    QLayout,
+    QSizePolicy,
 )
 
 BUTTONS = (
@@ -264,6 +268,92 @@ def panel_position(bounds, size, dock_origin, dock_size, gap=12):
     return x, y
 
 
+STATUS_BOXES = (
+    ("watch", "DROID WATCH"),
+    ("mission", "WORLD MISSION TIMER"),
+    ("drop", "DROID DROP TIMER"),
+    ("rebirth", "REBIRTH ALERT"),
+)
+
+
+class OverlayStatusBox(QFrame):
+    """Read-only compact badge, matching the dashboard footer styling."""
+
+    def __init__(self, title, stacked=False):
+        super().__init__()
+        self.setObjectName("overlayStatusBox")
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.stacked = stacked
+        self.base_height = 24 if stacked else 19
+        self.state = None
+        self.name = title
+        self.title = QLabel(title)
+        self.value = QLabel("OFF")
+        self.title.setAlignment(
+            Qt.AlignmentFlag.AlignCenter
+            if stacked
+            else Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+        )
+        self.value.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout = QVBoxLayout(self) if stacked else QHBoxLayout(self)
+        layout.addWidget(self.title, 1)
+        layout.addWidget(self.value)
+        self.setStyleSheet(
+            "QFrame#overlayStatusBox {background:rgba(80,35,49,190); border:1px solid rgba(239,97,123,205); border-radius:5px;}"
+            "QLabel {background:transparent; border:none; color:#fff3f5;}"
+        )
+        self.fit(100)
+        self.set_state("OFF")
+
+    def fit(self, scale):
+        f = scale / 100
+        base_width = 110 if self.stacked else 124
+        width = min(max(70, round(142 * f)) - 4, max(85, round(base_width * f)))
+        height = max(14, round(self.base_height * f))
+        self.setFixedSize(width, height)
+        margin = max(2, round(4 * f))
+        spacing = max(1, round(f))
+        self.layout().setContentsMargins(margin, 1, margin, 1)
+        self.layout().setSpacing(spacing)
+        title_font = QFont("Segoe UI")
+        title_font.setBold(True)
+        title_font.setPixelSize(max(5, round((9 if self.stacked else 8.5) * f)))
+        value_font = QFont("Segoe UI")
+        value_font.setBold(True)
+        value_font.setPixelSize(max(5, round((7 if self.stacked else 8.5) * f)))
+        if not self.stacked:
+            # Reserve an identical, centred ON/OFF column for every timer.
+            status_width = max(16, round(22 * f))
+            self.value.setFixedWidth(status_width)
+            text_width = width - 2 * margin - status_width - spacing - 2
+            longest = "WORLD MISSION TIMER"
+            while (
+                title_font.pixelSize() > 5
+                and QFontMetrics(title_font).horizontalAdvance(longest) > text_width
+            ):
+                title_font.setPixelSize(title_font.pixelSize() - 1)
+            value_font.setPixelSize(title_font.pixelSize())
+        # Explicit local stylesheet sizes are needed because the full DroidOps
+        # stylesheet globally sets QWidget fonts to 14px. setFont alone loses
+        # to that stylesheet, so the status labels would be cut off in the app.
+        for label, font in ((self.title, title_font), (self.value, value_font)):
+            label.setFont(font)
+            label.setStyleSheet(
+                f"font-family:'Segoe UI'; font-size:{font.pixelSize()}px; font-weight:700;"
+                "background:transparent; border:none; color:#fff3f5;"
+            )
+            label.ensurePolished()
+        self.layout().activate()
+
+    def set_state(self, state):
+        if state == self.state:
+            return
+        self.state = state
+        self.value.setText(state)
+        self.setAccessibleName(f"{self.name}: {state}")
+
+
 class GameButtonDock(QWidget):
     moved = Signal(int, int)
 
@@ -280,6 +370,9 @@ class GameButtonDock(QWidget):
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         # Alpha-zero gaps: no surrounding panel, only the individual buttons.
         layout = QVBoxLayout(self)
+        # Prevent QWidget.adjustSize's minimum expanding-window width (200px)
+        # from leaving a transparent gutter between the buttons and game edge.
+        layout.setSizeConstraint(QLayout.SizeConstraint.SetFixedSize)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(6)
         self.buttons = {}
@@ -311,6 +404,14 @@ class GameButtonDock(QWidget):
             button.installEventFilter(self)
             self.buttons[name] = button
             layout.addWidget(button)
+        # Separate controls from the read-only section without a background panel.
+        layout.addSpacing(6)
+        self.status_gap = layout.itemAt(layout.count() - 1).spacerItem()
+        self.status_boxes = {}
+        for key, title in STATUS_BOXES:
+            status = OverlayStatusBox(title, stacked=key == "watch")
+            self.status_boxes[key] = status
+            layout.addWidget(status, 0, Qt.AlignmentFlag.AlignHCenter)
         self.adjustSize()
 
     def set_layout(self, scale, horizontal, vertical, locked):
@@ -323,7 +424,13 @@ class GameButtonDock(QWidget):
             self.sync()
 
     def _fit(self, bounds):
-        base_h = len(self.buttons) * 35 + max(0, len(self.buttons) - 1) * 6
+        count = len(self.buttons) + len(self.status_boxes)
+        base_h = (
+            len(self.buttons) * 35
+            + sum(box.base_height for box in self.status_boxes.values())
+            + max(0, count - 1) * 6
+            + 6
+        )
         dpr = max(1.0, self.devicePixelRatioF())
         scale = min(
             self.scale,
@@ -339,9 +446,15 @@ class GameButtonDock(QWidget):
         style = style.replace("5px 9px", f"{round(5 * f)}px {round(9 * f)}px")
         style = style.replace("6px", f"{max(3, round(6 * f))}px")
         self.layout().setSpacing(max(2, round(6 * f)))
+        self.status_gap.changeSize(
+            0, max(3, round(6 * f)), QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed
+        )
+        self.layout().invalidate()
         for button in self.buttons.values():
             button.setFixedSize(max(70, round(142 * f)), max(20, round(35 * f)))
             button.setStyleSheet(style)
+        for box in self.status_boxes.values():
+            box.fit(scale)
         self.layout().activate()
         self.adjustSize()
         self.last_bounds = None
@@ -405,6 +518,11 @@ class GameButtonDock(QWidget):
             button.style().unpolish(button)
             button.style().polish(button)
             button.update()
+
+    def set_statuses(self, statuses):
+        for key, state in statuses.items():
+            if key in self.status_boxes:
+                self.status_boxes[key].set_state(state)
 
     def sync(self):
         for name, button in self.buttons.items():
@@ -816,6 +934,44 @@ class GameButtonOverlay(QObject):
             selected.add("cb23_btn" if mode == "CLAIM ATTEMPTS" else "start_btn")
         if getattr(getattr(self.main, "credit_dialog", None), "target", None) is not None:
             selected.add("credit_btn")
+        # Match the dashboard's independent live status indicators. A watcher
+        # stays enabled even if its visible capture area is temporarily covered.
+        watch = getattr(self.main, "droid_alert", None)
+        watch_active = bool(getattr(watch, "active", False))
+        if watch_active:
+            selected.add("watch_status_info_text_btn")
+        timers = getattr(self.main, "timer_menu", None)
+        drops = getattr(self.main, "drop_timers", None)
+        values = {
+            "rebirth": bool(getattr(timers, "rebirth", False)),
+            "drop": bool(getattr(drops, "enabled", False)),
+            "mission": bool(getattr(timers, "enabled", False)),
+        }
+        if any(values.values()):
+            selected.add("drop_btn")
+        footer_state = getattr(self.main, "_watch_footer_state", "").upper()
+        if "ERROR" in footer_state:
+            watch_status = "ERROR"
+        elif not watch_active:
+            watch_status = "OFF"
+        elif "STALLED" in footer_state:
+            watch_status = "STALLED"
+        elif "DELAYED" in footer_state or getattr(watch, "health_degraded", False):
+            watch_status = "DELAYED"
+        elif (
+            "NOT VISIBLE" in footer_state
+            or "PAUSED" in footer_state
+            or not getattr(watch, "watch_visible", True)
+        ):
+            watch_status = "PAUSED"
+        else:
+            watch_status = "ON"
+        self.dock.set_statuses(
+            {
+                **{key: "ON" if enabled else "OFF" for key, enabled in values.items()},
+                "watch": watch_status,
+            }
+        )
         self.dock.set_active(selected)
 
     def update(self):

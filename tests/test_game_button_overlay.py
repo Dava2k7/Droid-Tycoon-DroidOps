@@ -717,3 +717,151 @@ def test_credit_overlay_label_remains_fixed_when_armed():
         overlay.close()
         main.close()
         app.processEvents()
+
+
+def test_watch_and_timers_stay_red_when_enabled_without_open_panels():
+    app, main, _, overlay = setup()
+    main.droid_alert = SimpleNamespace(active=False, watch_visible=True)
+    main.timer_menu = SimpleNamespace(enabled=False, rebirth=False)
+    main.drop_timers = SimpleNamespace(enabled=False)
+    with patch("droidops.game_button_overlay.place_native", return_value=True):
+        try:
+            overlay.update()
+            assert not overlay.dock.active_buttons
+            main.droid_alert.active = True
+            overlay.update()
+            assert overlay.dock.active_buttons == {"watch_status_info_text_btn"}
+            # A temporary obstruction does not turn off an enabled scanner.
+            main.droid_alert.watch_visible = False
+            overlay.update()
+            assert overlay.dock.buttons["watch_status_info_text_btn"].property("overlayActive")
+            for service, field in (
+                (main.timer_menu, "enabled"),
+                (main.timer_menu, "rebirth"),
+                (main.drop_timers, "enabled"),
+            ):
+                setattr(service, field, True)
+                overlay.update()
+                assert overlay.dock.active_buttons == {"watch_status_info_text_btn", "drop_btn"}
+                setattr(service, field, False)
+                overlay.update()
+                assert overlay.dock.active_buttons == {"watch_status_info_text_btn"}
+            main.droid_alert.active = False
+            main.drop_timers.enabled = True
+            overlay.update()
+            assert overlay.dock.active_buttons == {"drop_btn"}
+            main.drop_timers.enabled = False
+            overlay.update()
+            assert not overlay.dock.active_buttons
+        finally:
+            overlay.close()
+            main.close()
+            app.processEvents()
+
+
+def test_read_only_status_boxes_follow_real_state_and_scale():
+    app, main, calls, overlay = setup()
+    main.droid_alert = SimpleNamespace(active=True, watch_visible=True, health_degraded=False)
+    main.timer_menu = SimpleNamespace(enabled=True, rebirth=False)
+    main.drop_timers = SimpleNamespace(enabled=True)
+    main._watch_footer_state = "ON"
+    with patch("droidops.game_button_overlay.place_native", return_value=True):
+        try:
+            overlay.update()
+            boxes = overlay.dock.status_boxes
+            assert list(boxes) == ["watch", "mission", "drop", "rebirth"]
+            layout = overlay.dock.layout()
+            assert [layout.itemAt(i).widget() for i in range(layout.count())][-4:] == list(
+                boxes.values()
+            )
+            assert all(
+                box.testAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+                for box in boxes.values()
+            )
+            assert [b.value.text() for b in boxes.values()] == ["ON", "ON", "ON", "OFF"]
+            assert boxes["watch"].value.font().pixelSize() < boxes["watch"].title.font().pixelSize()
+            assert boxes["watch"].title.alignment() == Qt.AlignmentFlag.AlignCenter
+            assert all(
+                box.title.alignment() & Qt.AlignmentFlag.AlignLeft
+                for box in list(boxes.values())[1:]
+            )
+            for state, expected in (
+                ("ON (NOT VISIBLE)", "PAUSED"),
+                ("ON (DELAYED)", "DELAYED"),
+                ("ON (STALLED)", "STALLED"),
+                ("ERROR", "ERROR"),
+            ):
+                main._watch_footer_state = state
+                overlay.update()
+                assert boxes["watch"].value.text() == expected
+            main._watch_footer_state = "OFF"
+            main.droid_alert.active = False
+            main.timer_menu.enabled = main.drop_timers.enabled = False
+            overlay.update()
+            assert all(b.value.text() == "OFF" for b in boxes.values())
+            for scale in (70, 100, 160):
+                overlay.set_settings(scale=scale)
+                app.processEvents()
+                assert overlay.dock.width() == overlay.dock.buttons["stop_btn"].width()
+                assert all(b.width() < overlay.dock.width() for b in boxes.values())
+                # Only the three timer badges grow; Droid Watch remains compact.
+                for box in list(boxes.values())[1:]:
+                    assert box.width() >= boxes["watch"].width()
+                    assert box.height() >= round(19 * scale / 100)
+                    assert box.value.fontMetrics().height() <= box.value.height()
+                assert boxes["watch"].height() == round(24 * scale / 100)
+                assert (
+                    boxes["watch"].y() - overlay.dock.buttons["stop_btn"].geometry().bottom()
+                    > overlay.dock.layout().spacing()
+                )
+
+                assert (
+                    len({b.value.geometry().center().x() + b.x() for b in list(boxes.values())[1:]})
+                    == 1
+                )
+                assert (
+                    len({b.title.geometry().center().x() + b.x() for b in list(boxes.values())[1:]})
+                    == 1
+                )
+                assert all(
+                    abs(b.geometry().center().x() - overlay.dock.rect().center().x()) <= 1
+                    for b in boxes.values()
+                )
+                assert boxes["rebirth"].geometry().bottom() < overlay.dock.height()
+                assert all(
+                    b.title.fontMetrics().horizontalAdvance(b.title.text()) <= b.title.width()
+                    for b in boxes.values()
+                )
+        finally:
+            overlay.close()
+            main.close()
+            app.processEvents()
+
+
+def test_status_fonts_override_real_dashboard_global_stylesheet():
+    from ui_support import load_view
+
+    app = QApplication.instance() or QApplication([])
+    previous = app.styleSheet()
+    app.setStyleSheet(load_view().STYLE)
+    app, main, _, overlay = setup()
+    try:
+        with patch("droidops.game_button_overlay.place_native", return_value=True):
+            for scale in (70, 100, 160):
+                overlay.set_settings(scale=scale)
+                app.processEvents()
+                for box in overlay.dock.status_boxes.values():
+                    assert box.title.font().pixelSize() <= round(9 * scale / 100)
+                    assert box.value.font().pixelSize() <= round(8 * scale / 100)
+                    assert (
+                        box.title.fontMetrics().horizontalAdvance(box.title.text())
+                        <= box.title.width()
+                    )
+                    assert box.value.fontMetrics().horizontalAdvance("OFF") <= box.value.width()
+                    if box.stacked:
+                        assert box.value.font().pixelSize() < box.title.font().pixelSize()
+    finally:
+        overlay.close()
+        main.close()
+        app.setStyleSheet(previous)
+        app.processEvents()
