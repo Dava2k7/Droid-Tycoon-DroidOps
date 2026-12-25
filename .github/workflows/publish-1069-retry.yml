@@ -1,0 +1,99 @@
+name: Validate and publish corrected DroidOps 1.0.69
+on:
+  push:
+    branches: [stage-droidops-1069]
+    paths: [.github/workflows/publish-1069-retry.yml]
+permissions:
+  contents: write
+  actions: write
+  pages: write
+concurrency:
+  group: droidops-release-1069
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.repository == 'Dava2k7/Droid-Tycoon-DroidOps'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 80
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: Dava2k7/Droid-Tycoon-DroidOps
+      BASE: 0b4e2526502b0af4880f6eafedf261a22149ef99
+      BRANCH: release/1.0.69
+      TAG: v1.0.69
+      SETUP: Danksy_DroidOps_1.0.69_Windows_Setup.exe
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Verify corrected candidate source
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GH_REPO/branches/main" --jq .commit.sha)" = "$BASE"
+          git fetch origin "refs/heads/$BRANCH"
+          candidate=$(git rev-parse FETCH_HEAD)
+          test "$candidate" = 1d99674c2c211e0aaa8fe1bf2c2e67f9d5d19a05
+          git checkout --detach "$candidate"
+          git merge-base --is-ancestor "$BASE" "$candidate"
+          test "$(python -c 'from droidops import __version__; print(__version__)')" = 1.0.69
+          test -f docs/assets/droidops-1.0.69/overlay-demo.gif
+          echo "CANDIDATE=$candidate" >> "$GITHUB_ENV"
+      - name: Run official Windows compatibility tests and installer build
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh workflow run windows.yml --ref "$BRANCH"
+          run=
+          for i in {1..40}; do
+            run=$(gh api "repos/$GH_REPO/actions/workflows/windows.yml/runs?branch=release%2F1.0.69&event=workflow_dispatch" --jq ".workflow_runs[] | select(.head_sha == \"$CANDIDATE\") | .id" | head -1)
+            if [ -n "$run" ]; then break; fi
+            sleep 6
+          done
+          test -n "$run"
+          echo "Windows workflow run $run"
+          gh run watch "$run" --interval 20 --exit-status
+          test "$(gh api "repos/$GH_REPO/actions/runs/$run" --jq .conclusion)" = success
+          test "$(gh api "repos/$GH_REPO/actions/runs/$run" --jq .head_sha)" = "$CANDIDATE"
+          mkdir -p "$RUNNER_TEMP/verified"
+          gh run download "$run" -n Danksy-DroidOps-Windows -D "$RUNNER_TEMP/verified"
+          cd "$RUNNER_TEMP/verified"
+          test "$(awk '{print $2}' SHA256SUMS.txt)" = "$SETUP"
+          sha256sum -c SHA256SUMS.txt
+          test "$(stat -c %s "$SETUP")" -gt 100000000
+          test -s RELEASE_NOTES.md
+      - name: Publish verified installer and feature highlights
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GH_REPO/branches/main" --jq .commit.sha)" = "$BASE"
+          if gh release view "$TAG" >/dev/null 2>&1; then exit 1; fi
+          cd "$RUNNER_TEMP/verified"
+          gh release create "$TAG" "$SETUP" SHA256SUMS.txt --target "$CANDIDATE" --title 'DroidOps 1.0.69 - In-game Overlays & Lobby Shutdown Protection' --notes-file RELEASE_NOTES.md --draft
+          id=$(gh api "repos/$GH_REPO/releases?per_page=100" --jq '.[] | select(.tag_name == "v1.0.69" and .draft == true) | .id')
+          test -n "$id"
+          gh api "repos/$GH_REPO/releases/$id" > release.json
+          python - <<'PY'
+          import hashlib, json, pathlib, os
+          r=json.load(open("release.json"))
+          assert r['draft'] and r['tag_name'] == os.environ['TAG']
+          assert r['target_commitish'] == os.environ['CANDIDATE']
+          assert 'In-game overlays' in r['body'] and 'Armed lobby shutdown protection' in r['body']
+          assets={a['name']: a for a in r['assets']}
+          assert set(assets) == {os.environ['SETUP'], 'SHA256SUMS.txt'}
+          for name,a in assets.items():
+              path=pathlib.Path(name)
+              assert path.stat().st_size == a['size']
+              with path.open('rb') as f:
+                  assert a['digest'] == 'sha256:' + hashlib.file_digest(f, 'sha256').hexdigest()
+          PY
+          cd "$GITHUB_WORKSPACE"
+          test "$(gh api "repos/$GH_REPO/branches/main" --jq .commit.sha)" = "$BASE"
+          git push origin "$CANDIDATE:refs/heads/main"
+          test "$(gh api "repos/$GH_REPO/branches/main" --jq .commit.sha)" = "$CANDIDATE"
+          gh release edit "$TAG" --draft=false --latest
+          gh release view "$TAG" --json isDraft,tagName,url,assets,targetCommitish
+      - name: Request GitHub Pages rebuild
+        continue-on-error: true
+        shell: bash
+        run: gh api --method POST "repos/$GH_REPO/pages/builds"
