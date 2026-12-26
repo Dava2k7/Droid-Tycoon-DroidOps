@@ -10,6 +10,9 @@ from .locale import current_language
 import ctypes
 from ctypes import wintypes
 import os
+import math
+import json
+import time
 import weakref
 
 from PySide6.QtCore import (
@@ -24,7 +27,17 @@ from PySide6.QtCore import (
     QAbstractNativeEventFilter,
 )
 from .checkbox_style import alert_checkbox_style
-from PySide6.QtGui import QFont, QFontMetricsF, QPainter, QColor
+from PySide6.QtGui import (
+    QFont,
+    QFontMetricsF,
+    QPainter,
+    QColor,
+    QPixmap,
+    QPainterPath,
+    QPen,
+    QLinearGradient,
+)
+from .resources import asset_path
 
 from PySide6.QtWidgets import (
     QApplication,
@@ -431,7 +444,7 @@ class FittedStatusLabel(QLabel):
         scale = min(
             requested / font.pixelSize(),
             max(0.0, rect.width() - 1) / width,
-            max(0.0, rect.height()) / height,
+            max(0.0, rect.height() - 0.01) / height,
         )
         return font, metrics, rect, scale
 
@@ -456,6 +469,260 @@ class FittedStatusLabel(QLabel):
         painter.translate(x, y)
         painter.scale(scale, scale)
         painter.drawText(QPointF(0, metrics.ascent()), self.text())
+        painter.end()
+
+
+def load_overlay_brand():
+    """Read vector glyph outlines so the exact Epic tag works on every Windows language."""
+    raw = json.loads(asset_path("overlay_brand_paths.json").read_text(encoding="utf-8"))
+    result = {}
+    for name, entry in raw.items():
+        path = QPainterPath()
+        for command, *args in entry["commands"]:
+            if command == "M":
+                path.moveTo(*args)
+            elif command == "L":
+                path.lineTo(*args)
+            elif command == "C":
+                path.cubicTo(*args)
+        path.setFillRule(Qt.FillRule(entry["fillRule"]))
+        result[name] = (path, entry["baseline"], entry["size"])
+    return result
+
+
+class OverlayMascot(QWidget):
+    """Animated mascot; title only receives clicks when the overlay is interactive."""
+
+    revealed = Signal()
+    base_height = 134
+    opacity = 0.88
+    interval_ms = 67
+    cycle_seconds = 6.0
+    reveal_seconds = 4.6
+    transition_seconds = 0.4
+
+    def __init__(self):
+        super().__init__()
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.setAccessibleName("DroidOps")
+        self.artwork = QPixmap(str(asset_path("overlay_mascot.png")))
+        try:
+            self.brand = load_overlay_brand()
+        except (OSError, ValueError, KeyError, TypeError):
+            self.brand = {}
+        self._scaled = QPixmap()
+        self._cache_key = None
+        self._start = time.monotonic()
+        self._reveal_start = None
+        self._timer = QTimer(self)
+        self._timer.setInterval(self.interval_ms)
+        self._timer.timeout.connect(self.update)
+        self.logo_button = QPushButton("", self)
+        self.logo_button.setObjectName("creatorRevealButton")
+        self.logo_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.logo_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.logo_button.setStyleSheet(
+            "QPushButton {background:transparent;border:none;padding:0;min-width:0;min-height:0;} QPushButton:disabled {background:transparent;border:none;}"
+        )
+        self.logo_button.setAccessibleName(tr("Reveal creator gamer tag"))
+        self.logo_button.setToolTip(tr("Reveal creator gamer tag"))
+        self.logo_button.clicked.connect(self.revealed.emit)
+        self.set_interactive(False)
+        self.fit(100)
+
+    def fit(self, scale):
+        f = scale / 100
+        self.setFixedSize(max(70, round(142 * f)), max(44, round(self.base_height * f)))
+        # Only the title area is a click target, not the face or F7 reminder.
+        self.logo_button.setFixedSize(
+            round(self.width() * 0.88), max(9, round(self.height() * 0.17))
+        )
+        self.logo_button.move(
+            (self.width() - self.logo_button.width()) // 2, round(self.height() * 0.80)
+        )
+        self._cache_key = None
+        self.update()
+
+    def set_interactive(self, enabled):
+        enabled = bool(enabled and self.brand)
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, not enabled)
+        self.logo_button.setEnabled(enabled)
+
+    def reveal(self):
+        if self.logo_button.isEnabled() and self.isVisible():
+            self._reveal_start = time.monotonic()
+            self.update()
+            return True
+        return False
+
+    def reveal_fraction(self, now=None):
+        if self._reveal_start is None:
+            return 0.0
+        elapsed = (time.monotonic() if now is None else now) - self._reveal_start
+        if elapsed >= self.reveal_seconds:
+            self._reveal_start = None
+            return 0.0
+        t = max(
+            0.0,
+            min(
+                1.0,
+                elapsed / self.transition_seconds,
+                (self.reveal_seconds - elapsed) / self.transition_seconds,
+            ),
+        )
+        return t * t * (3 - 2 * t)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self._start = time.monotonic()
+        if not self.artwork.isNull():
+            self._timer.start()
+
+    def hideEvent(self, event):
+        self._timer.stop()
+        self._reveal_start = None
+        super().hideEvent(event)
+
+    def _prepare(self):
+        dpr = max(1.0, self.devicePixelRatioF())
+        key = (self.width(), self.height(), dpr)
+        if key != self._cache_key:
+            self._cache_key = key
+            size = max(1, round(self.height() * dpr))
+            self._scaled = self.artwork.scaled(
+                size,
+                size,
+                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
+            )
+            self._scaled.setDevicePixelRatio(dpr)
+
+    def _paint_brand(self, painter, name, t, opacity, *, gold=False, animated=True):
+        if opacity <= 0 or name not in self.brand:
+            return
+        path, baseline, size = self.brand[name]
+        rect = path.boundingRect()
+        painter.save()
+        painter.setOpacity(opacity)
+        pulse = (1 + math.sin(2 * math.pi * t / 3)) / 2
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        if animated:
+            for stroke, alpha in (
+                (18, 7),
+                (15, 13),
+                (12, 24),
+                (10, 36),
+                (8, 52),
+                (6, 85),
+                (4.8, 110),
+            ):
+                painter.setPen(
+                    QPen(
+                        QColor(
+                            255,
+                            180 if gold else 39,
+                            45 if gold else 51,
+                            int(alpha * (0.6 + 0.4 * pulse)),
+                        ),
+                        stroke,
+                        Qt.PenStyle.SolidLine,
+                        Qt.PenCapStyle.RoundCap,
+                        Qt.PenJoinStyle.RoundJoin,
+                    )
+                )
+                painter.drawPath(path)
+        dark = QColor("#221004" if gold else "#470b17")
+        painter.setPen(
+            QPen(
+                dark,
+                2.6 if animated else 1.8,
+                Qt.PenStyle.SolidLine,
+                Qt.PenCapStyle.RoundCap,
+                Qt.PenJoinStyle.RoundJoin,
+            )
+        )
+        painter.setBrush(dark)
+        painter.drawPath(path)
+        gradient = QLinearGradient(0, baseline - size, 0, baseline + 1)
+        colors = (
+            ("#fffbe3", "#ffeebb", "#ffda6b", "#b97615", "#ffdc75", "#d59d32")
+            if gold
+            else ("#ffffff", "#d8dce2", "#f8f7fa", "#8b8b95", "#d4d6dd", "#fff0e9")
+        )
+        for stop, color in zip((0, 0.28, 0.48, 0.52, 0.82, 1), colors):
+            gradient.setColorAt(stop, QColor(color))
+        painter.setPen(QPen(QColor("#ffea95" if gold else "#ffb2a5"), 0.65))
+        painter.setBrush(gradient)
+        painter.drawPath(path)
+        if animated and 1 <= t <= 3.3:
+            center = rect.left() - 25 + (rect.width() + 50) * ((t - 1) / 2.3)
+            shine = QLinearGradient(center - 15, baseline - size, center + 15, baseline + 3)
+            for stop, color in (
+                (0, QColor(255, 255, 255, 0)),
+                (0.3, QColor(255, 245, 205, 0)),
+                (0.5, QColor(255, 255, 255, 215)),
+                (0.72, QColor(255, 245, 205, 50)),
+                (1, QColor(255, 255, 255, 0)),
+            ):
+                shine.setColorAt(stop, color)
+            painter.save()
+            painter.setClipPath(path)
+            painter.fillRect(rect.adjusted(-4, -4, 4, 4), shine)
+            painter.restore()
+        painter.restore()
+
+    def paintEvent(self, event):
+        if self.artwork.isNull():
+            return
+        self._prepare()
+        painter = QPainter(self)
+        painter.setRenderHints(
+            QPainter.RenderHint.Antialiasing
+            | QPainter.RenderHint.SmoothPixmapTransform
+            | QPainter.RenderHint.TextAntialiasing
+        )
+        painter.save()
+        painter.setOpacity(self.opacity)
+        # Trim artwork below the symmetrical Companion App nameplate.
+        painter.setClipRect(QRectF(0, 0, self.width(), self.height() * 183.5 / 200))
+        painter.drawPixmap(QPointF((self.width() - self.height()) / 2, 0), self._scaled)
+        painter.restore()
+        # Fixed vector outlines maintain every gamer-tag glyph, even if the
+        # player's Windows installation has no East Asian UI fonts.
+        f = self.height() / 200.0
+        painter.translate(self.width() / 2, 0)
+        painter.scale(f, f)
+        # Matching rounded, tapered ends; a flat bottom behind the gold subtitle.
+        backing = QPainterPath()
+        backing.moveTo(-55, 181)
+        backing.lineTo(55, 181)
+        backing.quadTo(58, 181, 58, 183)
+        backing.lineTo(52, 192)
+        backing.quadTo(51, 194, 48, 194)
+        backing.lineTo(-48, 194)
+        backing.quadTo(-51, 194, -52, 192)
+        backing.lineTo(-58, 183)
+        backing.quadTo(-58, 181, -55, 181)
+        backing.closeSubpath()
+        painter.save()
+        painter.setOpacity(self.opacity)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor("#090909"))
+        painter.drawPath(backing)
+        painter.restore()
+        t = (time.monotonic() - self._start) % self.cycle_seconds
+        fraction = self.reveal_fraction()
+        painter.save()
+        painter.translate(0, -2)
+        self._paint_brand(painter, "logo", t, 1 - fraction)
+        self._paint_brand(painter, "creator", t, fraction, gold=True)
+        painter.restore()
+        painter.save()
+        painter.translate(1.5, -4)
+        painter.scale(0.95, 1)
+        self._paint_brand(painter, "subtitle", t, 1, gold=True, animated=False)
+        painter.restore()
         painter.end()
 
 
@@ -619,6 +886,8 @@ class GameButtonDock(QWidget):
         self.drag = None
         self.drag_button = None
         self.last_bounds = None
+        self.mascot = OverlayMascot()
+        layout.addWidget(self.mascot, 0, Qt.AlignmentFlag.AlignHCenter)
         self.focus_hint = OverlayFocusHint()
         layout.addWidget(self.focus_hint, 0, Qt.AlignmentFlag.AlignHCenter)
         for name, title in BUTTONS:
@@ -651,15 +920,17 @@ class GameButtonDock(QWidget):
         values = (scale, horizontal, vertical, locked)
         if values != (self.scale, self.horizontal, self.vertical, self.locked):
             self.scale, self.horizontal, self.vertical, self.locked = values
+            self.mascot.set_interactive(not self.mouse_passthrough and self.locked)
             self.last_bounds = None
             if locked:
                 self._end_drag()
             self.sync()
 
     def _fit(self, bounds):
-        count = len(self.buttons) + len(self.status_boxes) + 1
+        count = len(self.buttons) + len(self.status_boxes) + 2
         base_h = (
-            self.focus_hint.base_height
+            self.mascot.base_height
+            + self.focus_hint.base_height
             + len(self.buttons) * 35
             + sum(box.base_height for box in self.status_boxes.values())
             + max(0, count - 1) * 6
@@ -707,6 +978,7 @@ class GameButtonDock(QWidget):
             # has a global minimum height which otherwise wins at small scales.
             button.ensurePolished()
             button.setFixedSize(max(70, round(142 * f)), max(20, round(35 * f)))
+        self.mascot.fit(scale)
         self.focus_hint.fit(scale)
         for box in self.status_boxes.values():
             box.fit(scale)
@@ -722,6 +994,7 @@ class GameButtonDock(QWidget):
 
     def set_mouse_passthrough(self, enabled):
         enabled = bool(enabled)
+        self.mascot.set_interactive(not enabled and self.locked)
         if enabled != self.mouse_passthrough:
             self.mouse_passthrough = enabled
             if enabled:
@@ -911,6 +1184,7 @@ class GameButtonOverlay(QObject):
         self.dock = GameButtonDock(
             {n: getattr(main, n) for n, _ in BUTTONS if hasattr(main, n)}, self.invoke
         )
+        self.dock.mascot.revealed.connect(self.reveal_creator)
         self.dock.setWindowIcon(main.windowIcon())
         self.dock.set_layout(self.scale, self.horizontal, self.vertical, self.locked)
         self.dock.moved.connect(self._moved)
@@ -1122,6 +1396,19 @@ class GameButtonOverlay(QObject):
                 self.on_top.discard(widget)
                 QTimer.singleShot(0, self._update_active)
         return False
+
+    def reveal_creator(self):
+        """User click only; no game input, no change to running features."""
+        if (
+            self.foreground_game()
+            or self.dock.mouse_passthrough
+            or not self.locked
+            or not self.enabled
+            or not self.dock.isVisible()
+            or QApplication.activeModalWidget() is not None
+        ):
+            return False
+        return self.dock.mascot.reveal()
 
     def invoke(self, name):
         source = self.dock.sources.get(name)
@@ -1433,6 +1720,15 @@ class OverlaySettings(QDialog):
         title = QLabel(tr("Game button overlays"))
         title.setObjectName("overlayTitle")
         root.addWidget(title)
+        self.display_hint = QLabel(
+            tr(
+                "Set Fortnite Window Mode to Windowed Fullscreen (borderless) for overlays and F7 mouse control."
+            )
+        )
+        self.display_hint.setWordWrap(True)
+        self.display_hint.setObjectName("overlayHint")
+        self.display_hint.setStyleSheet("color:#ffb7c5; font-weight:700;")
+        root.addWidget(self.display_hint)
         self.enabled = QCheckBox(tr("Show buttons over Fortnite"))
         root.addWidget(self.enabled)
         self.locked = QCheckBox(tr("Lock button position"))

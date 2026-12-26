@@ -68,6 +68,8 @@ F8  ·  STOP¦F8 · PARAR¦F8 · ARRÊT¦F8 · STOPP¦F8 · PARAR¦F8 · STOP
 F8 · STOP¦F8 · PARAR¦F8 · ARRÊT¦F8 · STOPP¦F8 · PARAR¦F8 · STOP
 F9  ·  CB-23 LOOP¦F9 · BUCLE CB-23¦F9 · BOUCLE CB-23¦F9 · CB-23-SCHLEIFE¦F9 · CICLO CB-23¦F9 · CICLO CB-23
 Fit¦Ajustar¦Ajuster¦Einpassen¦Ajustar¦Adatta
+Set Fortnite Window Mode to Windowed Fullscreen (borderless) for overlays and F7 mouse control.¦Selecciona Pantalla completa en ventana (sin bordes) en Fortnite para usar las superposiciones y el control del ratón con F7.¦Dans Fortnite, choisissez Plein écran fenêtré (sans bordure) pour les superpositions et le contrôle de la souris avec F7.¦Wähle in Fortnite Fenster-Vollbild (randlos), um die Overlays und die Maussteuerung mit F7 zu nutzen.¦No Fortnite, selecione Tela cheia em janela (sem bordas) para usar as sobreposições e o controle do mouse com F7.¦In Fortnite, seleziona Schermo intero in finestra (senza bordi) per le sovrapposizioni e il controllo del mouse con F7.
+Reveal creator gamer tag¦Mostrar el nombre del creador¦Afficher le pseudo du créateur¦Spielernamen des Erstellers anzeigen¦Mostrar o nome do criador¦Mostra il nome del creatore
 Game button overlays¦Botones superpuestos del juego¦Boutons superposés au jeu¦Spiel-Button-Overlays¦Botões sobrepostos ao jogo¦Pulsanti sovrapposti al gioco
 Guide zoom¦Zoom de la guía¦Zoom du guide¦Anleitungszoom¦Zoom do guia¦Zoom della guida
 HISTORY  0¦HISTORIAL  0¦HISTORIQUE  0¦VERLAUF  0¦HISTÓRICO  0¦CRONOLOGIA  0
