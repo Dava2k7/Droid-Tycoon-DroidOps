@@ -8,7 +8,7 @@ import types
 
 def load_view():
     path = Path(__file__).resolve().parents[1] / "droidops/app.py"
-    tree = ast.parse(path.read_text())
+    tree = ast.parse(path.read_bytes())
     nodes = []
     for node in tree.body:
         if isinstance(node, (ast.Import, ast.ImportFrom, ast.FunctionDef, ast.ClassDef)):
