@@ -1,4 +1,4 @@
-"""Compose offline Droid Watch announcements from prerecorded Courtney clips.
+"""Compose offline Droid Watch announcements from prerecorded voice clips.
 
 No synthesis engine, network requests or game inputs are involved at runtime.
 """
@@ -9,6 +9,8 @@ from pathlib import Path
 import wave
 
 from .droid_catalog import ALERT_CHOICES
+from .locale import current_language, normalize_language
+from .local_voice import fallback_warning
 
 GROUP_WINDOW_MS = 2000
 RATE = 24000
@@ -84,16 +86,63 @@ def _silence(seconds):
     return b"\0" * (round(seconds * RATE) * SAMPLE_WIDTH)
 
 
-def compose_group_alert(pairs, resource):
-    """Return the waveform as WAV bytes, with exactly two four-second chimes."""
+def localized_group_fragments(pairs):
+    """Translated nouns and counts, with grammatical group agreement.
+
+    Exact counts below 100 have a dedicated natural recording. If more than
+    99 matching droids arrive in one two-second group, speak the count digit
+    by digit in the selected language rather than dropping an identity.
+    """
+    pairs = tuple(pairs)
+    if not pairs or any(pair not in ALERT_CHOICES for pair in pairs):
+        raise ValueError("Unsupported or empty droid alert group")
+    counts = list(Counter(pairs).items())
+    fragments = []
+    for index, (pair, count) in enumerate(counts):
+        if index:
+            fragments.append("and" if index == len(counts) - 1 else "pause")
+        if count > 1:
+            if count < 100:
+                fragments.append(f"number_{count}")
+            else:
+                fragments.extend(f"number_{digit}" for digit in str(count))
+        suffix = "singular" if count == 1 else "plural"
+        fragments.append(f"{pair.lower().replace(' ', '_')}_{suffix}")
+    fragments.append("detected_singular" if len(pairs) == 1 else "detected_plural")
+    return fragments
+
+
+def _phrase_pcm(fragments, source):
     chunks = []
-    for fragment in group_fragments(pairs):
+    for fragment in fragments:
         if fragment == "pause":
             chunks.append(_silence(0.14))
         else:
-            chunks.append(_read_pcm(resource(f"{ASSET_DIR}/{fragment}.wav")))
+            chunks.append(_read_pcm(source(fragment)))
             chunks.append(_silence(0.045))
-    phrase = b"".join(chunks)
+    return b"".join(chunks)
+
+
+def compose_group_alert(pairs, resource, language=None):
+    """Return complete WAV bytes with the two original four-second chimes."""
+    pairs = tuple(pairs)
+    language = normalize_language(language or current_language())
+    if language != "en":
+        try:
+            phrase = _phrase_pcm(
+                localized_group_fragments(pairs),
+                lambda fragment: resource(f"voices/{language}/{fragment}.wav"),
+            )
+        except (OSError, ValueError, EOFError):
+            # An incomplete/corrupt language pack must never suppress an alarm.
+            fallback_warning(language, "grouped Droid Watch")
+            phrase = _phrase_pcm(
+                group_fragments(pairs), lambda fragment: resource(f"{ASSET_DIR}/{fragment}.wav")
+            )
+    else:
+        phrase = _phrase_pcm(
+            group_fragments(pairs), lambda fragment: resource(f"{ASSET_DIR}/{fragment}.wav")
+        )
     chime = _read_pcm(resource(f"{ASSET_DIR}/chime.wav"))
     if len(chime) != 4 * RATE * SAMPLE_WIDTH:
         raise ValueError("Grouped alert chime is not four seconds")

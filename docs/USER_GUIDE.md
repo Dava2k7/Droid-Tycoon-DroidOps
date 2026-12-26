@@ -2,14 +2,22 @@
 
 ## Installation
 
-1. Download **Danksy_DroidOps_1.0.54_Windows_Setup.exe** from the GitHub release assets.
-2. Run Setup and allow the Windows administrator prompt. Choose the installation folder and let it finish.
-3. Setup includes Python and the app's libraries. It installs the bundled virtual Xbox controller driver if it is missing. Restart Windows if asked.
+1. Download **Danksy_DroidOps_1.0.71_Windows_Setup.exe** from the [GitHub release assets](https://github.com/Dava2k7/Droid-Tycoon-DroidOps/releases/tag/v1.0.71) on your 64-bit Windows 10 or Windows 11 PC.
+2. Close DroidOps if it is running. Run Setup, choose the app language, allow the Windows administrator prompt and select the installation folder.
+3. Setup includes the required components and installs the bundled virtual Xbox controller driver if it is missing. Restart Windows if asked.
 4. Open **Danksy DroidOps** from the desktop or Start menu. Click **Connect** to create the virtual controller.
 
-You do not need a separate Python installation. Any Python you already use for other projects can stay installed. Setup adds an uninstaller to Windows Installed apps. Removing DroidOps keeps per-user settings and logs, and leaves the shared controller driver in place.
+Setup adds an uninstaller to Windows Installed apps. Removing DroidOps keeps per-user settings and logs, and leaves the shared controller driver in place.
 
 The installer is not code-signed by Danksy. Windows may show an unrecognised publisher warning. Check the source and release checksum before choosing whether to run a downloaded copy; there is no need to switch off Windows security.
+
+## Language selection
+
+Version 1.0.71 supports **English, Español, Français, Deutsch, Português (Brasil), Italiano**. Select your language during Setup. The app opens in the selected language and uses that language's bundled offline speech clips. English remains the default, with the existing English recordings. To change languages, close DroidOps and run the full installer again.
+
+Menus, overlay labels and status messages are localised. Additional Droid Watch recognition models and vocabulary are included, but non-English live game recognition is experimental and not yet verified. Rebirth, Credit Target, lobby detection and Playtime Reward HUD checks are validated for English only. Keep Fortnite in English for those features and **do not arm shutdown if readings are uncertain**. The fixed SRB/Fusion reference images are still in English. Raw third-party error messages may also remain in their original language.
+
+The instructions below use the English names for controls.
 
 ## Auto Scrap and timing
 
@@ -59,9 +67,9 @@ The optional **Voice warning when the notification area is not visible** tells y
 
 All five rarities are selectable across Default, Gold, Diamond, Rainbow, Beskar, Galactic, Stellar, Kyber and Scourge. Stella is accepted as Stellar. Default and Gold require a visible game notification. An alert needs both a recognised variant and rarity that you have selected. Unknown or incomplete labels do not trigger generic rarity warnings.
 
-Courtney groups selected droids confirmed within two seconds, counting matching types. She announces the group, plays the original chime for four seconds, repeats the full group announcement, plays a final four-second chime and stops. A single droid uses its original announcement. World Mission and Rebirth also use Courtney, with their existing chimes unchanged. **Test Alert** checks single playback. **History** shows this launch's detected alerts and clears when the app closes.
+The installed-language voice groups selected droids confirmed within two seconds, counting matching types. It announces the group, plays the original chime for four seconds, repeats the full group announcement, plays a final four-second chime and stops. A single droid uses its corresponding announcement. World Mission and Rebirth also use the installed-language voice, with the existing chimes. The original English recordings use Courtney. **Test Alert** checks single playback. **History** shows this launch's detected alerts and clears when the app closes.
 
-Keep the watched area small. Optional evidence screenshots and additional OCR are off by default for new settings. The extra OCR engine uses more memory and its third-party runtime may contact Microsoft. Read [privacy](../PRIVACY.md) before enabling it.
+Keep the watched area small. Optional evidence screenshots and additional OCR are off by default for new settings. The extra OCR engine is available only when DroidOps is installed in English. It uses more memory and its third-party runtime may contact Microsoft. Read [privacy](../PRIVACY.md) before enabling it.
 
 ## CB-23 mission loop
 
@@ -94,7 +102,7 @@ Please include the app version, Windows version, what you clicked and the exact 
 If the whole PC turns off or restarts, leave Droid Watch off and follow [restart checks](RESTART_DIAGNOSTICS.md). The cause of the reported restart has not been established. No release check guarantees compatibility with every PC.
 ## Rebirth Alert
 
-Choose **TIMERS/ALERTS** then **Rebirth Alert**. Use **Test voice** to hear the World Mission chime and Courtney say “Your base is ready to rebirth.” Tick the box and save to enable monitoring. The setting is off by default and remembered across launches.
+Choose **TIMERS/ALERTS** then **Rebirth Alert**. Use **Test voice** to hear the World Mission chime and the selected voice say “Your base is ready to rebirth.” Tick the box and save to enable monitoring. The setting is off by default and remembered across launches.
 
 Keep the green READY! lettering visible near the bottom centre of Fortnite. The spinning arrows are ignored. DroidOps alerts once when it sees the lettering and once more after 60 seconds if still visible. A missed reminder is skipped. Three seconds of clear, visible game area without the lettering allow a fresh alert when it returns. A covered or minimised window alone does not reset it.
 
@@ -102,7 +110,7 @@ Voice alerts, audio previews and the Credit Target warning tone take turns. The 
 
 ## World Mission Timer
 
-Open **TIMERS/ALERTS** or the timer status beside Droid Watch. Choose **World Mission Timer**, select **Speak once per mission countdown**, set minutes and seconds remaining and choose **Save**. The default is off with one minute selected. **Test voice** plays Courtney’s spoken alert and the original dedicated rising chime. **Back** discards edits. Both timer choices return to Timers/Alerts.
+Open **TIMERS/ALERTS** or the timer status beside Droid Watch. Choose **World Mission Timer**, select **Speak once per mission countdown**, set minutes and seconds remaining and choose **Save**. The default is off with one minute selected. **Test voice** plays the installed-language spoken alert and the original dedicated rising chime. **Back** discards edits. Both timer choices return to Timers/Alerts.
 
 Keep the green globe and digits visible in Fortnite. The reader searches again when the timer moves. A confirmed downward tick at or below the selected time plays the alert, including if you enable it late. An obscured or unreadable clock may delay or prevent an alert. Select a few seconds or more if the game skips 00:00. The footer shows enabled timers. Hover for the last reading or search status.
 
@@ -110,7 +118,7 @@ Keep the green globe and digits visible in Fortnite. The reader searches again w
 
 Choose **TIMERS/ALERTS** then **Droid Drop Timer** to enable the overlay or change its saved settings. In the Timers/Alerts menu the green/grey switches directly enable or disable each tool; click the rest of a row to open its settings.
 
-Under **1 minute voice reminder**, tick Kyber, Mythic and/or Stellar and choose **Save**. These optional alerts use Courtney’s voice only, with no chime. They follow the saved UTC schedule and timing adjustment, even when Fortnite is out of focus or minimised. Switch Droid Drop Timer off to stop both the overlay and reminders.
+Under **1 minute voice reminder**, tick Kyber, Mythic and/or Stellar and choose **Save**. These optional alerts use the installed-language voice only, with no chime. They follow the saved UTC schedule and timing adjustment, even when Fortnite is out of focus or minimised. Switch Droid Drop Timer off to stop both the overlay and reminders.
 Kyber is scheduled at :15 UTC, Mythic at :55 UTC, and Stellar at :05 and :35 UTC
 each hour. Edit the comma-separated minute marks if the schedule changes.
 The countdowns use your PC's UTC clock and recalculate continuously, including

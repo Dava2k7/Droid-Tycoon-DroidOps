@@ -1,5 +1,8 @@
 """Optional, session-only credit target. Only the GUI thread can request shutdown."""
 
+from .ui_text import tr, fit_dialog_height
+from .locale import current_language
+
 import math
 import os
 from pathlib import Path
@@ -80,7 +83,7 @@ class CreditDialog(QDialog):
         super().__init__(parent)
         self.dashboard = parent
         self.setObjectName("credit")
-        self.setWindowTitle("DroidOps | Credit Target | Live reader")
+        self.setWindowTitle(tr("DroidOps | Credit Target | Live reader"))
         self.setStyleSheet(STYLE)
         self.setFixedWidth(516)
         self.target = None
@@ -97,57 +100,63 @@ class CreditDialog(QDialog):
         layout.setSpacing(11)
 
         def label(text, name=""):
-            item = QLabel(text)
+            item = QLabel(tr(text))
             item.setObjectName(name)
             item.setWordWrap(True)
             layout.addWidget(item)
             return item
 
-        label("CREDIT TARGET    /    PC SHUTDOWN", "tag")
-        label("Shut down at a credit balance", "title")
-        label("LIVE GAME BALANCE", "tag")
-        self.balance = label("Looking for Fortnite", "balance")
-        self.preview = label("")
+        label(tr("CREDIT TARGET    /    PC SHUTDOWN"), "tag")
+        label(tr("Shut down at a credit balance"), "title")
+        label(tr("LIVE GAME BALANCE"), "tag")
+        self.balance = label(tr("Looking for Fortnite"), "balance")
+        self.preview = label(tr(""))
         self.preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.preview.setFixedHeight(56)
-        self.preview.setText("The gold icon and white digits will appear here.")
+        self.preview.setText(tr("The gold icon and white digits will appear here."))
         layout.addSpacing(3)
-        label("Target amount and unit")
+        label(tr("Target amount and unit"))
         fields = QHBoxLayout()
         self.amount = QLineEdit()
-        self.amount.setAccessibleName("Target amount")
-        self.amount.setPlaceholderText("e.g. 1.70")
+        self.amount.setAccessibleName(tr("Target amount"))
+        self.amount.setPlaceholderText(tr("e.g. 1.70"))
         self.amount.setMaxLength(64)
         self.unit = QComboBox()
-        self.unit.setAccessibleName("Credit unit")
+        self.unit.setAccessibleName(tr("Credit unit"))
         self.unit.setStyleSheet(
             f'QComboBox::down-arrow {{ image: url("{asset_path("chevron.png").as_posix()}");'
             " width: 16px; height: 16px; }"
         )
         for marker, name in UNIT_NAMES.items():
-            self.unit.addItem(f"{marker}  –  {name}" if marker else name, marker)
+            self.unit.addItem(tr(f"{marker}  –  {name}" if marker else name), marker)
         self.unit.setCurrentIndex(self.unit.findData("Qt"))
-        self.unit.setFixedWidth(244)
+        self.unit.setFixedWidth(276)
         fields.addWidget(self.amount, 1)
         fields.addWidget(self.unit)
         layout.addLayout(fields)
-        self.equivalent = label("Each unit is 1,000 times the one before it.")
+        self.equivalent = label(tr("Each unit is 1,000 times the one before it."))
         self.amount.textChanged.connect(self._preview_target)
         self.unit.currentIndexChanged.connect(self._preview_target)
         self.amount.editingFinished.connect(self._normalise)
-        self.state = label("Preview only. Shutdown is off.", "state")
+        self.state = label(tr("Preview only. Shutdown is off."), "state")
         self.state.setMinimumHeight(44)
-        label(
-            "Save your work first. After three readings at or above the target, "
-            "you have 60 seconds to cancel before Windows forces apps to close. "
-            "A confirmed return to the lobby also starts the cancellable warning. "
-            "Closing this window keeps an armed target watching in the background. "
-            "F8 stops automation and cancels shutdown."
+        warning = label(
+            tr(
+                "Save your work first. After three readings at or above the target, "
+                "you have 60 seconds to cancel before Windows forces apps to close. "
+                "A confirmed return to the lobby also starts the cancellable warning. "
+                "Closing this window keeps an armed target watching in the background. "
+                "F8 stops automation and cancels shutdown."
+            )
         )
+        # The shutdown warning is safety-critical. A wrapped label's default
+        # size hint can underestimate its height on a narrow dialog.
+        warning.ensurePolished()
+        warning.setMinimumHeight(warning.heightForWidth(466) + 6)
         layout.addSpacing(4)
         row = QHBoxLayout()
-        self.dismiss = QPushButton("Close")
-        self.action = QPushButton("Arm PC shutdown")
+        self.dismiss = QPushButton(tr("Close"))
+        self.action = QPushButton(tr("Arm PC shutdown"))
         self.action.setObjectName("arm")
         for button in (self.dismiss, self.action):
             button.setAutoDefault(False)
@@ -157,6 +166,10 @@ class CreditDialog(QDialog):
         self.dismiss.clicked.connect(self._dismiss)
         self.action.clicked.connect(self._toggle)
         self.reading.connect(self._receive)
+        # Reserve enough vertical room for three lines of countdown/state text.
+        self.state.ensurePolished()
+        self.state.setMinimumHeight(max(44, self.state.fontMetrics().lineSpacing() * 3 + 4))
+        self.adjustSize()
         self.watchdog = QTimer(self)
         self.watchdog.setInterval(250)
         self.watchdog.timeout.connect(self._check_time)
@@ -167,14 +180,16 @@ class CreditDialog(QDialog):
             self.setParent(owner, Qt.WindowType.Dialog)
             if overlay_parent is None:
                 self.move(owner.frameGeometry().center() - self.rect().center())
+        if current_language() != "en":
+            fit_dialog_height(self)
         self.show()
         self.raise_()
         self.activateWindow()
         if self.session is not None:
             return self
         token = self.session = threading.Event()
-        self.balance.setText("Looking for Fortnite")
-        self.preview.setText("Checking the lower-left corner of Fortnite.")
+        self.balance.setText(tr("Looking for Fortnite"))
+        self.preview.setText(tr("Checking the lower-left corner of Fortnite."))
 
         def scan():
             def publish(result, stamp):
@@ -195,9 +210,9 @@ class CreditDialog(QDialog):
         try:
             _, _, value = parse_target(self.amount.text(), self.unit.currentData())
         except ValueError:
-            self.equivalent.setText("Enter a number and choose the credit unit.")
+            self.equivalent.setText(tr("Enter a number and choose the credit unit."))
         else:
-            self.equivalent.setText(f"Your target  •  {value:,} credits")
+            self.equivalent.setText(tr(f"Your target  •  {value:,} credits"))
 
     def _normalise(self):
         try:
@@ -217,7 +232,7 @@ class CreditDialog(QDialog):
             self._normalise()
             _, _, value = parse_target(self.amount.text(), self.unit.currentData())
         except ValueError as exc:
-            self.state.setText(str(exc))
+            self.state.setText(tr(str(exc)))
             return
         self.armed_at = time.monotonic()
         self.target = Target(value)
@@ -225,9 +240,9 @@ class CreditDialog(QDialog):
         self.armed_event.set()
         self.amount.setEnabled(False)
         self.unit.setEnabled(False)
-        self.action.setText("Cancel shutdown")
-        self.dismiss.setText("Watch in background")
-        self.state.setText("Armed. Waiting for the target.")
+        self.action.setText(tr("Cancel shutdown"))
+        self.dismiss.setText(tr("Watch in background"))
+        self.state.setText(tr("Armed. Waiting for the target."))
         self.state_changed.emit(True, "TARGET ARMED")
 
     def cancel(self, message="Cancelled. Shutdown is off."):
@@ -238,10 +253,10 @@ class CreditDialog(QDialog):
         self.shutdown_overlay.hide()
         self.amount.setEnabled(True)
         self.unit.setEnabled(True)
-        self.action.setText("Arm PC shutdown")
-        self.dismiss.setText("Close")
+        self.action.setText(tr("Arm PC shutdown"))
+        self.dismiss.setText(tr("Close"))
         self.dismiss.setEnabled(True)
-        self.state.setText(message)
+        self.state.setText(tr(message))
         self.state_changed.emit(False, "CREDIT TARGET")
         if not self.isVisible():
             self._end_scan()
@@ -319,7 +334,7 @@ class CreditDialog(QDialog):
             return
         now = time.monotonic()
         if error:
-            self.balance.setText(error)
+            self.balance.setText(tr(error))
             self.preview.clear()
             self.cancel("Shutdown off. Reopen Credit Target to retry.")
             self._end_scan()
@@ -338,15 +353,17 @@ class CreditDialog(QDialog):
                 self.preview.setPixmap(QPixmap.fromImage(image.copy()))
             else:
                 self.preview.setText(
-                    {
-                        "Credit area covered": "Move other windows away from the gold icon and balance.",
-                        "Fortnite not visible": "Open or restore the Fortnite window.",
-                        "Blank game capture": "Try Fortnite in windowed fullscreen mode.",
-                        "Gold icon not found": "Make sure the gold credit icon is on screen.",
-                    }.get(status, "Waiting for a fresh game frame.")
+                    tr(
+                        {
+                            "Credit area covered": "Move other windows away from the gold icon and balance.",
+                            "Fortnite not visible": "Open or restore the Fortnite window.",
+                            "Blank game capture": "Try Fortnite in windowed fullscreen mode.",
+                            "Gold icon not found": "Make sure the gold credit icon is on screen.",
+                        }.get(status, "Waiting for a fresh game frame.")
+                    )
                 )
             result = result.result
-        self.balance.setText(f"{result[0]} {result[1] or 'credits'}" if result else status)
+        self.balance.setText(tr(f"{result[0]} {result[1] or 'credits'}" if result else status))
         if not self.target or stamp <= self.armed_at:
             return
         value = credits(*result, reading=True) if result else None
@@ -366,7 +383,7 @@ class CreditDialog(QDialog):
             try:
                 request_shutdown()
             except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
-                self.state.setText(f"Shutdown failed. {exc}")
+                self.state.setText(tr(f"Shutdown failed. {exc}"))
             return
         if lobby_event == "recognised":
             self.lobby.deadline = now + WARNING_SECONDS
@@ -385,16 +402,18 @@ class CreditDialog(QDialog):
             self.dismiss.setEnabled(True)
             self.state_changed.emit(True, "TARGET ARMED" if result else "NO READING")
             if self.target.count:
-                self.state.setText(f"Checking target  •  {self.target.count} of {CONFIRMATIONS}")
+                self.state.setText(
+                    tr(f"Checking target  •  {self.target.count} of {CONFIRMATIONS}")
+                )
             elif result:
-                self.state.setText("Armed. Balance below target.")
+                self.state.setText(tr("Armed. Balance below target."))
             elif self.lobby and self.lobby.confirmed_since is not None:
-                self.state.setText("Confirming lobby menu. Shutdown remains armed.")
+                self.state.setText(tr("Confirming lobby menu. Shutdown remains armed."))
             elif self.lobby and self.lobby.warned:
-                self.state.setText("Lobby menu not detected. Shutdown remains armed.")
+                self.state.setText(tr("Lobby menu not detected. Shutdown remains armed."))
                 self.state_changed.emit(True, "LOBBY NOT DETECTED")
             else:
-                self.state.setText(f"Armed. {status}. Countdown paused.")
+                self.state.setText(tr(f"Armed. {status}. Countdown paused."))
         elif previous is None:
             # Start the warning from when it is actually shown, not the frame time.
             self.target.deadline = now + WARNING_SECONDS
@@ -436,13 +455,15 @@ class CreditDialog(QDialog):
                 self._cancel_lobby_audio()
                 self.shutdown_overlay.hide()
                 self.dismiss.setEnabled(True)
-                self.state.setText("Lobby reading lost. Shutdown warning cancelled; still armed.")
+                self.state.setText(
+                    tr("Lobby reading lost. Shutdown warning cancelled; still armed.")
+                )
                 self.state_changed.emit(True, "TARGET ARMED")
                 return
             seconds = max(0, math.ceil(self.lobby.deadline - now))
             self._show_warning(seconds, True)
             self.state.setText(
-                f"Lobby menu recognised. Shutdown in {seconds} seconds. Cancel or press F8."
+                tr(f"Lobby menu recognised. Shutdown in {seconds} seconds. Cancel or press F8.")
             )
             self.state_changed.emit(True, f"SHUTDOWN  {seconds}s")
             return
@@ -454,6 +475,6 @@ class CreditDialog(QDialog):
         seconds = max(0, math.ceil(self.target.deadline - now))
         self._show_warning(seconds, False)
         self.state.setText(
-            f"Forced shutdown in {seconds} seconds. Use Cancel shutdown or press F8."
+            tr(f"Forced shutdown in {seconds} seconds. Use Cancel shutdown or press F8.")
         )
         self.state_changed.emit(True, f"SHUTDOWN  {seconds}s")

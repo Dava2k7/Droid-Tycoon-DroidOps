@@ -11,6 +11,8 @@ import tempfile
 import wave
 from .grouped_watch_audio import RATE, SAMPLE_WIDTH, CHANNELS, _read_pcm, _silence
 from .resources import asset_path
+from .locale import current_language
+from .local_voice import voice_asset, fallback_warning
 
 PHRASES = {
     "recognised": "Lobby menu recognised, shutdown commencing.",
@@ -41,6 +43,14 @@ def render_alert(event):
     speech = b""
     if event not in PHRASES:
         raise ValueError("Unknown lobby alert")
+    language = current_language()
+    if language != "en":
+        translated = voice_asset(f"lobby_{event}.wav", resource=asset_path, language=language)
+        if translated is not None:
+            try:
+                return compose_alert(event, _read_pcm(translated))
+            except (OSError, ValueError, EOFError):
+                fallback_warning(language, f"lobby_{event}.wav")
     # Only a fixed local phrase leaves this function. No network, no user text.
     if os.name == "nt" and not os.environ.get("DROIDOPS_HEALTH_CHECK"):
         try:

@@ -6,17 +6,17 @@
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#0a0a0e">
   <meta name="robots" content="index,follow,max-image-preview:large">
-  <meta name="description" content="Free Windows companion for Fortnite Droid Tycoon. See Kyber, Mythic and Stellar drop timers, get faster Droid Watch rarity alerts in Courtney’s voice and track your balance with Credit Target.">
-  <meta name="keywords" content="Droid Tycoon, DroidOps, Danksy, Droid Watch, CB-23, Fortnite Creative, rarity alerts, Windows companion software">
+  <meta name="description" content="Free Windows companion for Fortnite Droid Tycoon with menus and offline voice alerts in six languages, experimental localized Droid Watch OCR, scheduled drop timers and Credit Target.">
+  <meta name="keywords" content="Droid Tycoon, DroidOps, Danksy, Droid Watch, CB-23, Fortnite Creative, rarity alerts, Windows companion software, multilingual, Spanish, French, German, Portuguese, Italian">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Droid Tycoon - Droidops by Danksy">
   <meta property="og:title" content="Danksy DroidOps | Fortnite Droid Tycoon Companion for Windows">
-  <meta property="og:description" content="Free Windows companion for Droid Tycoon, with scheduled Drop Timers, faster Droid Watch rarity alerts in Courtney’s voice and Credit Target.">
+  <meta property="og:description" content="Six app languages, built-in voice alerts, Droid Watch rarity alerts and scheduled Drop Timers. Independent Windows PC companion for Droid Tycoon.">
   <meta property="og:url" content="https://dava2k7.github.io/Droid-Tycoon-DroidOps/">
-  <meta property="og:image" content="https://dava2k7.github.io/Droid-Tycoon-DroidOps/assets/droidops-1.0.69/dashboard.png">
-  <meta property="og:image:alt" content="DroidOps 1.0.66 dashboard">
+  <meta property="og:image" content="https://dava2k7.github.io/Droid-Tycoon-DroidOps/assets/droidops-1.0.71/dashboard-en.png">
+  <meta property="og:image:alt" content="DroidOps 1.0.71 dashboard">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:image" content="https://dava2k7.github.io/Droid-Tycoon-DroidOps/assets/droidops-1.0.69/dashboard.png">
+  <meta name="twitter:image" content="https://dava2k7.github.io/Droid-Tycoon-DroidOps/assets/droidops-1.0.71/dashboard-en.png">
   <link rel="canonical" href="https://dava2k7.github.io/Droid-Tycoon-DroidOps/">
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -29,12 +29,13 @@
     "alternateName":"DroidOps",
     "applicationCategory":"GameApplication",
     "operatingSystem":"Windows 10, Windows 11",
-    "softwareVersion":"1.0.70",
+    "softwareVersion":"1.0.71",
+    "inLanguage":["en","es","fr","de","pt-BR","it"],
     "url":"https://dava2k7.github.io/Droid-Tycoon-DroidOps/",
     "downloadUrl":"https://github.com/Dava2k7/Droid-Tycoon-DroidOps/releases/latest",
     "offers":{"@type":"Offer","price":"0","priceCurrency":"GBP"},
     "author":{"@type":"Person","name":"Danksy"},
-    "description":"Community-made Windows companion software for Droid Tycoon with scheduled Drop Timers, faster Droid Watch rarity alerts, Courtney voice, Credit Target, Auto Scrap and CB-23 mission controls."
+    "description":"Community-made Windows PC companion software for Droid Tycoon, with six app languages, bundled offline voice alerts, experimental localized Droid Watch OCR and scheduled Drop Timers."
   }</script>
   <title>Danksy DroidOps | Fortnite Droid Tycoon Companion for Windows</title>
   <style>
@@ -113,6 +114,32 @@
     .footer{border-top:1px solid #3d2c38;padding:30px 0 39px;background:#0c0b0f}.footer-top{display:flex;justify-content:space-between;gap:24px;align-items:center}.footer-links{display:flex;gap:22px;flex-wrap:wrap}.footer-links a{font-size:11px;text-decoration:none;font-weight:800;letter-spacing:.06em;color:#a9a1ab}.footer-links a:hover{color:#ff647f}.footer-bottom{display:flex;justify-content:space-between;gap:22px;border-top:1px solid #29212a;margin-top:26px;padding-top:19px;font-size:10px;line-height:1.7;color:#807980}.footer-bottom p{margin:0}.top-link{display:inline-flex;gap:6px;align-items:center}.top-link svg{width:14px;height:14px}
     .reveal{opacity:1;transform:translateY(0)}.enhanced .reveal{opacity:0;transform:translateY(22px);transition:opacity .55s var(--ease),transform .55s var(--ease)}.enhanced .reveal.is-visible{opacity:1;transform:translateY(0)}
     @keyframes spin{to{transform:rotate(360deg)}}@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-13px)}}
+    /* 1.0.71 language support: a compact hero badge and a genuine interface gallery. */
+    .language-callout{display:inline-flex;align-items:center;gap:10px;max-width:100%;margin:20px 0 0;text-decoration:none;color:#fff1f5;padding:9px 14px 9px 10px;border:1px solid #753244;background:linear-gradient(105deg,#381520,#21151e);border-radius:5px;box-shadow:inset 0 1px 0 #ffe0e314,0 8px 22px #0004;transition:background .2s,border-color .2s}
+    .language-callout:hover{background:#4b1d2e;border-color:#fa6b83}.language-callout svg{width:26px;height:26px;color:#ff8297;flex:none}.language-callout b{display:block;font-size:12px;letter-spacing:.075em;text-transform:uppercase}.language-callout small{display:block;color:#d7bec9;font-size:11px;line-height:1.4}.language-callout .language-arrow{font-size:17px;margin-left:3px;color:#ff8da0}
+    .language-section{padding:68px 0;background:radial-gradient(800px 300px at 65% 10%,#39101f66,transparent 85%),linear-gradient(180deg,#131018,#0b0b10);border-bottom:1px solid #3c2631}
+    .language-grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,.85fr);gap:24px;align-items:stretch}
+    .language-demo,.language-details{min-width:0;border:1px solid #593342;border-radius:8px;background:linear-gradient(145deg,#211721,#101016 70%);box-shadow:0 12px 40px #0005}
+    .language-demo{padding:15px;display:flex;flex-direction:column}
+    .language-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding-bottom:13px}
+    .language-tab{position:relative;min-width:0;min-height:45px;display:flex;align-items:center;gap:9px;border:1px solid #5c4350;border-radius:5px;text-align:left;color:#f5e7eb;background:#211a25;padding:8px 10px;cursor:pointer;transition:background .2s,border-color .2s}
+    .language-tab:hover{background:#37202c;border-color:#b9677b}.language-tab[aria-pressed="true"]{border-color:#ff6680;background:linear-gradient(130deg,#8b2239,#3e1729);box-shadow:0 0 12px #fa204a30}
+    .language-code{display:grid;place-items:center;width:27px;height:27px;flex:none;border:1px solid #b76c7f;border-radius:4px;font-size:10px;font-weight:800;letter-spacing:.02em;color:#ffe3e8}
+    .language-tab strong{font-size:clamp(11px,1.03vw,13px);font-weight:750;line-height:1.25;overflow-wrap:anywhere}
+    .language-screen{display:grid;place-items:center;min-width:0;background:#09090d;border:1px solid #77505d;border-radius:5px;padding:5px;overflow:hidden}
+    .language-screen img{display:block;width:100%;height:auto;aspect-ratio:1080/780;object-fit:contain}
+    .language-caption{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 3px 1px;color:#c7b3bd;font-size:11px}
+    .language-caption strong{color:#ffd5dd;font-weight:800}.language-caption span:last-child{text-align:right}
+    .language-details{padding:26px;display:flex;flex-direction:column;gap:17px}.language-details h3{margin:0;color:#fff0f4;font:800 35px/.95 var(--display);text-transform:uppercase;letter-spacing:.03em}
+    .language-point{display:grid;grid-template-columns:27px minmax(0,1fr);gap:10px;align-items:start}.language-point svg{width:19px;height:19px;margin-top:3px;color:#ff7891}.language-point h4{margin:0 0 4px;color:#ffdce4;font-size:14px}.language-point p{margin:0;color:#c6b6c0;font-size:12px;line-height:1.55}
+    .language-caveat{margin-top:auto;border-left:3px solid #e89f67;background:#38271966;padding:12px 13px;color:#e7d4cb;font-size:12px;line-height:1.5}.language-caveat strong{color:#ffd1aa}
+    .language-details .btn{align-self:flex-start;min-height:45px}
+    @media(max-width:1000px){.language-grid{grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr)}.language-details{padding:22px;gap:14px}.language-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}.language-tab strong{font-size:12px}}
+    @media(max-width:780px){.language-section{padding:58px 0}.language-grid{grid-template-columns:minmax(0,1fr);gap:14px}.language-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}.language-tab{padding:6px 7px;gap:5px}.language-code{width:23px;height:23px;font-size:9px}.language-details{padding:23px}.language-details .btn{align-self:stretch}.language-caption{font-size:10px}}
+    @media(max-width:500px){.language-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}.language-tab{min-height:40px}.language-demo{padding:8px}.language-tabs{padding-bottom:8px}.language-tab strong{font-size:11px}.language-details{padding:20px}.language-caption{display:block;line-height:1.4}.language-caption span{display:block!important;text-align:left!important}.language-caption span+span{margin-top:4px}.language-callout{margin-top:15px;max-width:100%}}
+.nav-links a:not(.btn){white-space:nowrap}
+    @media(max-width:1200px){.nav-links{gap:18px}}
+    @media(max-width:1060px){.nav-links{display:none;position:absolute;top:100%;left:0;right:0;background:#151018;border-bottom:1px solid #663342;padding:20px max(18px,calc((100vw - 600px)/2));gap:17px;align-items:stretch;flex-direction:column;box-shadow:0 18px 35px #0009}.nav-links[data-open="true"]{display:flex}.nav-links a:not(.btn){padding:10px 0;font-size:13px}.menu-button{display:flex}}
     @media(max-width:1100px){.hero-grid{grid-template-columns:1fr .9fr;min-height:580px}.hero-art{min-height:460px}.hero-droid{max-height:515px}.hud-two{left:1%}.feature-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
     @media(max-width:780px){.container{width:min(100% - 36px,600px)}.nav-in{min-height:73px}.nav-links{display:none;position:absolute;top:100%;left:0;right:0;background:#151018;border-bottom:1px solid #663342;padding:20px max(18px,calc((100vw - 600px)/2));gap:17px;align-items:stretch;flex-direction:column;box-shadow:0 18px 35px #0009}.nav-links[data-open="true"]{display:flex}.nav-links a:not(.btn){padding:10px 0;font-size:13px}.menu-button{display:flex}.hero-grid{display:flex;flex-direction:column;align-items:stretch;min-height:0;padding:68px 0 35px;gap:0}.hero-copy{order:1}.hero-art{order:2;min-height:405px;margin-top:8px;overflow:visible}.hero-droid{height:440px;max-height:none}.hero-orbit{width:370px;max-width:92%}.hud{padding:11px 12px}.hud-one{right:0;top:19%}.hud-two{left:0;bottom:13%}.trust-row .container{gap:14px 24px;justify-content:center}.trust-row span{font-size:9px}.section{padding:74px 0}.section-header{display:block}.section-header p{margin-top:19px}.feature-grid,.details-row{grid-template-columns:1fr 1fr}.flow-grid{grid-template-columns:1fr}.flow-card{border-left:1px solid #48303e}.flow-card:not(:last-child):after{content:"⌄";top:auto;bottom:-22px;right:49%}.showcase-tools{flex-direction:column;align-items:flex-start}.showcase-tools p{text-align:left}.release-section{padding:35px 0 80px}.release-panel{grid-template-columns:1fr;padding:34px 28px}.release-actions{align-items:stretch;min-width:0}.footer-top{align-items:flex-start;flex-direction:column}.footer-bottom{display:block}.footer-bottom p+p{margin-top:10px}}
     @media(max-width:500px){.container{width:calc(100% - 32px)}.logo-copy b{font-size:24px}.logo-icon{width:40px;height:40px;flex-basis:40px}h1{font-size:clamp(60px,15.2vw,88px)}h1 .small-line{font-size:.61em}.hero-grid{padding-top:52px}.hero-sub{font-size:13px}.hero-cta{flex-direction:column}.hero-cta .btn{width:100%}.hero-meta{gap:13px;font-size:10px}.hero-art{min-height:350px}.hero-droid{height:375px}.hero-orbit{width:310px}.hud{padding:9px 10px}.hud small{font-size:8px}.hud strong{font-size:20px}.hud-two strong{font-size:18px}.hud-one{right:-6px}.hud-two{left:-3px;bottom:10%}.title{font-size:49px}.feature-grid,.details-row{grid-template-columns:1fr}.feature summary{min-height:0;padding:18px}.feature-steps{margin:0 18px 18px}.feature-num{top:24px;right:18px}.section{padding:65px 0}.showcase{padding:5px}.showcase-bar{padding:10px}.showcase-label{font-size:8px;letter-spacing:.1em}.preview-tabs{display:grid;grid-template-columns:1fr 1fr;width:100%}.preview-tab{justify-content:center;padding:12px 5px;font-size:9px}.detail{padding:21px}.release-panel{padding:28px 22px}.release-panel h2{font-size:54px}.footer-links{gap:14px}}
@@ -167,6 +194,7 @@
     <symbol id="icon-wave" viewBox="0 0 24 24"><path d="M3 9v6M7 5v14M11 9v6M15 3v18M19 7v10M23 10v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
     <symbol id="icon-loop" viewBox="0 0 24 24"><path d="M20 8V4l-4 4 4 4V8a8 8 0 1 0 1 8" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="icon-sliders" viewBox="0 0 24 24"><path d="M4 7h16M4 17h16M9 4v6m6 4v6" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/><circle cx="9" cy="7" r="2" fill="#e83251"/><circle cx="15" cy="17" r="2" fill="#e83251"/></symbol>
+    <symbol id="icon-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.2" fill="none" stroke="currentColor" stroke-width="1.6"/><ellipse cx="12" cy="12" rx="4" ry="9.2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M3.3 9h17.4M3.3 15h17.4" fill="none" stroke="currentColor" stroke-width="1.4"/></symbol>
     <symbol id="icon-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="icon-github" viewBox="0 0 24 24"><path d="M9 19.4c-4.4 1.3-4.4-2.5-6.2-2.8m12.5 4v-3.3a3.5 3.5 0 0 0-1-2.7c3.4-.4 7-1.7 7-7.6A5.9 5.9 0 0 0 19.8 3a5.5 5.5 0 0 0-.1-4s-1.4-.4-4.5 1.7a15.7 15.7 0 0 0-8.2 0C4-1.4 2.6-1 2.6-1A5.5 5.5 0 0 0 2.5 3 5.9 5.9 0 0 0 .9 7c0 5.9 3.6 7.2 7 7.6a3.5 3.5 0 0 0-1 2.7v3.3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" transform="translate(1.5 1.3) scale(.94)"/></symbol>
     <symbol id="icon-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
@@ -180,6 +208,7 @@
       </a>
       <button class="menu-button" id="mobile-menu" aria-label="Open navigation" aria-expanded="false" aria-controls="site-nav"><svg><use href="#icon-menu"/></svg></button>
       <nav class="nav-links" id="site-nav" aria-label="Main navigation">
+        <a href="#languages">Languages</a>
         <a href="#features">Features</a>
         <a href="#video">Video</a><a href="#screenshots">Screenshots</a>
         <a href="#setup">How to install</a>
@@ -194,13 +223,14 @@
         <div class="hero-copy">
           <div class="signal"><span class="signal-dot" aria-hidden="true"></span> Droid Tycoon - Droidops by Danksy</div>
           <h1 id="hero-title" aria-label="Droid Tycoon - Droidops by Danksy"><span class="small-line">Droid Tycoon</span><span class="red-line">DroidOps</span><span class="byline">BY DANKSY</span></h1>
-          <p class="hero-sub"><strong>Your No. 1 Droid Companion App for PC</strong><br>New in 1.0.70: <strong>F7 overlay access, click-through gameplay and adaptive window scaling</strong>. A free Windows PC-only companion built by a Droid Tycoon player.</p>
+          <p class="hero-sub"><strong>Your No. 1 Droid Companion App for PC</strong><br>New in 1.0.71: <strong>six languages, built-in voice alerts and experimental multilingual Droid Watch recognition</strong>. A free Windows PC-only companion built by a Droid Tycoon player.</p>
+          <a href="#languages" class="language-callout"><svg aria-hidden="true"><use href="#icon-globe"/></svg><span><b>6 languages · One companion</b><small>English · Español · Français · Deutsch · Português (Brasil) · Italiano</small></span><span class="language-arrow" aria-hidden="true">↗</span></a>
           <div class="hero-cta">
             <a class="btn btn-primary release-link" href="https://github.com/Dava2k7/Droid-Tycoon-DroidOps/releases/latest" target="_blank" rel="noopener noreferrer"><svg><use href="#icon-download"/></svg> Download for Windows</a>
-            <a class="btn btn-outline" href="#new-overlays">See the new overlays <svg><use href="#icon-arrow"/></svg></a>
+            <a class="btn btn-outline" href="#languages">See language support <svg><use href="#icon-arrow"/></svg></a>
           </div>
           <div class="pint-support"><a class="btn btn-outline" href="https://paypal.me/Movbuster" target="_blank" rel="noopener noreferrer"><span class="pint-icon" aria-hidden="true">🍺</span> Buy me a pint</a><small>Found DroidOps useful? Tips are entirely optional. DroidOps stays free.</small></div>
-          <div class="hero-meta"><span><svg><use href="#icon-check"/></svg> Free & open source</span><span><svg><use href="#icon-check"/></svg> Windows PC only · Windows 10 / 11</span><span><svg><use href="#icon-check"/></svg> Version 1.0.70</span></div>
+          <div class="hero-meta"><span><svg><use href="#icon-check"/></svg> Free & open source</span><span><svg><use href="#icon-check"/></svg> Windows PC only · Windows 10 / 11</span><span><svg><use href="#icon-check"/></svg> Version 1.0.71</span></div>
         </div>
         <div class="hero-art" aria-label="Danksy's red-and-silver DroidOps droid artwork">
           <div class="hero-orbit" aria-hidden="true"></div>
@@ -218,6 +248,35 @@
       <span><svg><use href="#icon-check"/></svg> GitHub release downloads</span>
       <span><svg><use href="#icon-check"/></svg> PC only · Not for consoles</span>
     </div></div>
+    <section class="language-section" id="languages" aria-labelledby="language-title">
+      <div class="container">
+        <div class="section-header"><div><span class="eyebrow">NEW IN 1.0.71 · INTERNATIONAL EDITION</span><h2 class="title" id="language-title">One companion.<br><strong>Six languages.</strong></h2></div><p>Choose your language during installation. DroidOps opens with localised menus, overlay labels and built-in spoken alerts. No separate language packs to download.</p></div>
+        <div class="language-grid">
+          <figure class="language-demo" style="margin:0">
+            <div class="language-tabs" role="group" aria-label="Preview DroidOps in one of six languages">
+              <button type="button" class="language-tab" data-lang="en" aria-pressed="false"><span class="language-code" aria-hidden="true">EN</span><strong lang="en">English</strong></button>
+              <button type="button" class="language-tab" data-lang="es" aria-pressed="false"><span class="language-code" aria-hidden="true">ES</span><strong lang="es">Español</strong></button>
+              <button type="button" class="language-tab" data-lang="fr" aria-pressed="false"><span class="language-code" aria-hidden="true">FR</span><strong lang="fr">Français</strong></button>
+              <button type="button" class="language-tab" data-lang="de" aria-pressed="true"><span class="language-code" aria-hidden="true">DE</span><strong lang="de">Deutsch</strong></button>
+              <button type="button" class="language-tab" data-lang="pt-BR" aria-pressed="false"><span class="language-code" aria-hidden="true">PT</span><strong lang="pt-BR">Português (Brasil)</strong></button>
+              <button type="button" class="language-tab" data-lang="it" aria-pressed="false"><span class="language-code" aria-hidden="true">IT</span><strong lang="it">Italiano</strong></button>
+            </div>
+            <div class="language-screen"><img id="language-preview" src="assets/droidops-1.0.71/dashboard-de.png" alt="Actual DroidOps dashboard with menus in German" width="1080" height="780" loading="lazy" decoding="async"></div>
+            <figcaption class="language-caption"><span><strong id="language-caption" aria-live="polite" lang="de">Deutsch</strong> · Version 1.0.71</span><span>Actual app interface · click a language to preview</span></figcaption>
+            <div class="language-listen" style="margin:12px 3px 0"><label for="language-audio" id="language-audio-caption" style="display:block;font-size:12px;color:#f5c9d3;margin-bottom:5px">Hear a Kyber Mythic alert in German</label><audio id="language-audio" controls preload="none" src="assets/droidops-1.0.71/alert-de.mp3" style="width:100%;height:36px" aria-labelledby="language-audio-caption"></audio></div>
+            <div style="font-size:11px;margin:8px 3px 0;color:#c7b3bd">More previews: <a href="assets/droidops-1.0.71/timers-es.png" target="_blank" rel="noopener noreferrer">Spanish timers and alerts</a> · <a href="assets/droidops-1.0.71/overlay-de.png" target="_blank" rel="noopener noreferrer">German overlay</a></div>
+          </figure>
+          <div class="language-details">
+            <h3>In your language.</h3>
+            <div class="language-point"><svg aria-hidden="true"><use href="#icon-check"/></svg><div><h4>Localised menus &amp; overlays</h4><p>From the dashboard to timers, history, settings and shutdown messages, select the app language in Windows Setup. The layout accommodates longer labels and accented characters.</p></div></div>
+            <div class="language-point"><svg aria-hidden="true"><use href="#icon-check"/></svg><div><h4>Built-in spoken alerts</h4><p>All six languages include bundled alert voices. The original English recordings remain the default; other languages have their own offline speech.</p></div></div>
+            <div class="language-point"><svg aria-hidden="true"><use href="#icon-check"/></svg><div><h4>Multilingual Droid Watch OCR · experimental</h4><p>Five additional recognition languages, alongside the original English model, recognise supported variant and rarity words. Actual game localisation and HUD changes can affect results.</p></div></div>
+            <div class="language-caveat"><strong>Recognition note:</strong> Live non-English game recognition is not yet verified. Rebirth, Credit Target, lobby detection and Playtime Reward HUD checks are validated for English only; use English Fortnite for those features, and do not arm shutdown if readings are uncertain. SRB/Fusion reference images remain in English.</div>
+            <a class="btn btn-primary release-link" href="https://github.com/Dava2k7/Droid-Tycoon-DroidOps/releases/latest" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true"><use href="#icon-download"/></svg> Download for Windows</a>
+          </div>
+        </div>
+      </div>
+    </section>
     <section class="creator-section" id="meet-danksy" aria-labelledby="creator-title">
       <div class="container"><div class="creator-card">
         <div><span class="eyebrow">Meet the creator</span><h2 id="creator-title">Come and say hello!</h2>
@@ -438,15 +497,15 @@
     </section>
     <section class="section product-section" id="screenshots" aria-labelledby="screenshots-title">
       <div class="container">
-        <div class="section-header"><div><span class="eyebrow">Version 1.0.70</span><h2 class="title">What’s <strong>new.</strong></h2></div><p>The overlay is easier to access with F7 and no longer captures gameplay clicks. The dashboard adapts to smaller displays, while Credit Target retains its armed lobby protection.</p>
+        <div class="section-header"><div><span class="eyebrow">Version 1.0.71</span><h2 class="title">What’s <strong>new.</strong></h2></div><p>The interface and offline voice alerts now support six languages, with experimental localised Droid Watch recognition. The F7 overlay and adaptive dashboard remain available.</p>
         </div>
-        <div class="notice" style="margin:0 0 1rem"><strong>Other recent improvements:</strong> Faster screen recognition, Courtney’s rarity alerts and an optional notification-area warning. Open multiple SRB Path/Fusion guides, fit or zoom up to 800% and drag to pan. Credit Target supports a forced Windows shutdown after a cancellable 60-second warning; save your work before arming it.</div>
+        <div class="notice" style="margin:0 0 1rem"><strong>Other recent improvements:</strong> Faster screen recognition, English Courtney samples, multilingual audio support and an optional notification-area warning. Open multiple SRB Path/Fusion guides, fit or zoom up to 800% and drag to pan. Credit Target supports a forced Windows shutdown after a cancellable 60-second warning; save your work before arming it.</div>
 
         <div class="section-header"><div><span class="eyebrow">DroidOps screenshots</span><h2 class="title" id="screenshots-title">The actual <strong>DroidOps app.</strong></h2></div><p>The dashboard and SRB Path/Fusion menu come first, followed by the feature windows, including the updated Timers/Alerts and Droid Drop Timer.</p></div>
         <p class="screenshot-note">Screenshots show DroidOps feature windows. Display scaling and Windows borders may vary.</p>
         <div class="feature-screenshot-list">
           <figure class="feature-screenshot"><figcaption><h3>Main dashboard</h3><p>The main dashboard provides SRB Path/Fusion, Auto Scrap, Credit Target, Timers/Alerts and CB-23 Loop. The Droid Watch Info footer shows live watch status.</p></figcaption>
-            <img width="2160" height="1560" src="assets/droidops-1.0.69/dashboard.png" alt="DroidOps 1.0.69 screenshot: Main dashboard" loading="lazy" decoding="async">
+            <img width="1080" height="780" src="assets/droidops-1.0.71/dashboard-en.png" alt="DroidOps 1.0.71 screenshot: Main dashboard" loading="lazy" decoding="async">
           </figure>
           <figure class="feature-screenshot">
             <figcaption><h3>SRB Path/Fusion</h3><p>Open any of the six cycle paths or the Fusion Recipe Guide.</p></figcaption>
@@ -483,7 +542,7 @@
         </div>
         <div class="details-row">
           <div class="detail reveal"><span class="detail-num">45</span><h3 class="detail-title">Variant × rarity selections</h3><p>Choose across nine droid variants and five rarities — including Galactic, Kyber, Scourge, Legendary and Mythic combinations.</p></div>
-          <div class="detail reveal"><span class="detail-num">1.0.70</span><h3 class="detail-title">Windows release</h3><p>Installer, artwork, voice files and dependencies packaged together. See the release notes before installing.</p></div>
+          <div class="detail reveal"><span class="detail-num">1.0.71</span><h3 class="detail-title">Windows release</h3><p>Six languages, installer, artwork, voices and dependencies packaged together. See the release notes before installing.</p></div>
         </div>
       </div>
     </section>
@@ -491,8 +550,8 @@
       <div class="container"><div class="section-header reveal"><div><span class="eyebrow">Get started</span><h2 class="title" id="setup-title">From download to <strong>DroidOps.</strong></h2></div><p>Three straightforward steps to install on your Windows PC.</p></div>
         <div class="flow-grid">
           <div class="flow-card reveal"><span>01.</span><h3>Open the release</h3><p>Follow the download button to the latest published release on the official GitHub repository.</p></div>
-          <div class="flow-card reveal"><span>02.</span><h3>Get the .exe</h3><p>Under Assets, download the Windows Setup executable — not the source-code ZIP.</p></div>
-          <div class="flow-card reveal"><span>03.</span><h3>Install and play</h3><p>Run Setup, follow the instructions and restart Windows if requested. Configure Droid Watch and your controls.</p></div>
+          <div class="flow-card reveal"><span>02.</span><h3>Get the .exe</h3><p>Under Assets, download the <strong>1.0.71 Windows Setup .exe</strong> — not the source-code ZIP.</p></div>
+          <div class="flow-card reveal"><span>03.</span><h3>Install and play</h3><p>Run Setup, select your language, follow the instructions and restart Windows if requested. Configure Droid Watch and your controls.</p></div>
         </div>
         <div class="notice"><strong>PC only:</strong> 64-bit Windows 10 or Windows 11. Not available on Xbox, PlayStation, Switch, mobile, macOS or Linux. Some PCs have had unresolved Droid Watch stability issues; review the repository's troubleshooting notes before use. Download only from the official release page.</div>
       </div>
@@ -502,8 +561,9 @@
         <div class="section-header reveal"><div><span class="eyebrow">Good to know</span><h2 class="title" id="faq-title">Droid Tycoon <strong>FAQs.</strong></h2></div><p>Quick answers about DroidOps, its alerts and the Windows download.</p></div>
         <div class="faq-grid">
           <details class="faq-item reveal"><summary>What is Droid Tycoon - DroidOps by Danksy?</summary><p>DroidOps is a free, community-made, Windows PC-only companion application for Fortnite Creative's Droid Tycoon. It brings Droid Watch rarity alerts, Credit Target, Auto Scrap controls and CB-23 mission-cycle tools together in one interface.</p></details>
-          <details class="faq-item reveal"><summary>How does Droid Watch work?</summary><p>Choose the droid variants and rarity combinations you want to monitor. Droid Watch checks the selected on-screen notification area and can play an alert when it recognises a match. Courtney voices the alerts. Keep the notification area visible; an optional warning plays once when it is hidden. Recognition can be affected by screen layout, visibility and game changes. See the <a href="droid-tycoon-rarity-alerts.html">Droid Tycoon rarity alerts guide for PC</a>.</p></details>
+          <details class="faq-item reveal"><summary>How does Droid Watch work?</summary><p>Choose the droid variants and rarity combinations you want to monitor. Droid Watch checks the selected on-screen notification area and can play an alert when it recognises a match. Choose English for Courtney’s original recordings or another installation language for its bundled voice alerts. Keep the notification area visible; an optional warning plays once when it is hidden. Recognition can be affected by screen layout, visibility and game changes. See the <a href="droid-tycoon-rarity-alerts.html">Droid Tycoon rarity alerts guide for PC</a>.</p></details>
           <details class="faq-item reveal"><summary>How does DroidOps interact with the game?</summary><p>DroidOps operates externally as a Windows PC companion application, using screen recognition, timers and configurable standard controller inputs. It does not inject code into Fortnite, modify game files or memory, alter server-side values, or manipulate the game’s underlying mechanics. Use is subject to <a href="https://legal.epicgames.com/epicgames/tos?eulaKey=epicgames_tos_EU">Epic Games’ rules regarding automation</a>.</p></details>
+          <details class="faq-item reveal"><summary>Which languages does DroidOps support?</summary><p>Select English, Español, Français, Deutsch, Português (Brasil) or Italiano when installing version 1.0.71. Menus and spoken alerts are localised. Droid Watch recognition in additional game languages is experimental; Rebirth, Credit Target, lobby and Playtime Reward HUD checks are validated only in English. SRB/Fusion reference images remain in English. To change language, close DroidOps and run the full Setup installer again.</p></details>
           <details class="faq-item reveal"><summary>What does Credit Target do?</summary><p>It reads the visible credit balance and lets you enter a goal in credits, K, M, B, T, Qa or Qt. It only requests a forced Windows shutdown if you arm that option and either the reading keeps meeting the target or a return to the Droid Tycoon lobby is verified, without cancelling the 60-second warning. Save your work before arming, as open apps can close without saving.</p></details>
         <details class="faq-item reveal"><summary>Where can I download DroidOps for Windows?</summary><p>Use the <a class="release-link" href="https://github.com/Dava2k7/Droid-Tycoon-DroidOps/releases/latest">DroidOps GitHub releases page</a>. Under Assets, choose the Windows Setup .exe rather than a source-code ZIP. Read the release notes before installing.</p></details>
           <details class="faq-item reveal"><summary>Is DroidOps an official Fortnite or Droid Tycoon tool?</summary><p>No. DroidOps is an independent fan-made companion project by Danksy. It is not affiliated with Epic Games, Fortnite or the creators of Droid Tycoon. Check game rules before using automation features.</p></details>
@@ -515,7 +575,7 @@
       <div class="release-actions"><a class="btn btn-primary release-link" href="https://github.com/Dava2k7/Droid-Tycoon-DroidOps/releases/latest" target="_blank" rel="noopener noreferrer"><svg><use href="#icon-download"/></svg> Get latest version</a><a class="btn btn-outline repo-link" href="https://github.com/Dava2k7/Droid-Tycoon-DroidOps" target="_blank" rel="noopener noreferrer"><svg><use href="#icon-github"/></svg> View on GitHub</a><span class="release-hint">Free community project · Windows PC only</span></div></div>
     </div></section>
   </main>
-  <footer class="footer"><div class="container"><div class="footer-top"><a class="logo" href="#top"><span class="logo-icon"><img src="assets/favicon.png" alt="Droidops icon"></span><span class="logo-copy"><b>DROID TYCOON - DROIDOPS</b><small>BY DANKSY</small></span></a><div class="footer-links"><a href="#features">Features</a><a href="#video">Video</a><a href="#audio">Audio examples</a><a href="#screenshots">Screenshots</a><a href="#setup">Install guide</a><a href="#faq">FAQs</a><a href="https://paypal.me/Movbuster" target="_blank" rel="noopener noreferrer">Buy me a pint</a><a class="repo-link" href="https://github.com/Dava2k7/Droid-Tycoon-DroidOps" target="_blank" rel="noopener noreferrer">GitHub</a><a href="#top" class="top-link">Back to top <svg><use href="#icon-up"/></svg></a></div></div><div class="footer-bottom"><p>© <span id="year">2026</span> Danksy. Droid Tycoon - Droidops by Danksy.</p><p>Independent fan-made companion tool. Not affiliated with Epic Games, Fortnite, Lucasfilm or the creators of Droid Tycoon.</p></div></div></footer>
+  <footer class="footer"><div class="container"><div class="footer-top"><a class="logo" href="#top"><span class="logo-icon"><img src="assets/favicon.png" alt="Droidops icon"></span><span class="logo-copy"><b>DROID TYCOON - DROIDOPS</b><small>BY DANKSY</small></span></a><div class="footer-links"><a href="#languages">Languages</a><a href="#features">Features</a><a href="#video">Video</a><a href="#audio">Audio examples</a><a href="#screenshots">Screenshots</a><a href="#setup">Install guide</a><a href="#faq">FAQs</a><a href="https://paypal.me/Movbuster" target="_blank" rel="noopener noreferrer">Buy me a pint</a><a class="repo-link" href="https://github.com/Dava2k7/Droid-Tycoon-DroidOps" target="_blank" rel="noopener noreferrer">GitHub</a><a href="#top" class="top-link">Back to top <svg><use href="#icon-up"/></svg></a></div></div><div class="footer-bottom"><p>© <span id="year">2026</span> Danksy. Droid Tycoon - Droidops by Danksy.</p><p>Independent fan-made companion tool. Not affiliated with Epic Games, Fortnite, Lucasfilm or the creators of Droid Tycoon.</p></div></div></footer>
   <script>
     (function(){
       'use strict';
@@ -534,6 +594,26 @@
         document.querySelectorAll('.repo-link').forEach(function(el){el.href=repositoryUrl});
         document.querySelectorAll('.release-link').forEach(function(el){el.href=repositoryUrl+'/releases/latest'});
       }
+      var languagePreviews={
+        en:{native:'English',english:'English'},es:{native:'Español',english:'Spanish'},
+        fr:{native:'Français',english:'French'},de:{native:'Deutsch',english:'German'},
+        'pt-BR':{native:'Português (Brasil)',english:'Brazilian Portuguese'},it:{native:'Italiano',english:'Italian'}
+      };
+      var languageImage=document.getElementById('language-preview');
+      var languageCaption=document.getElementById('language-caption');
+      var languageAudio=document.getElementById('language-audio');
+      var languageAudioCaption=document.getElementById('language-audio-caption');
+      var languageButtons=document.querySelectorAll('.language-tab');
+      languageButtons.forEach(function(button){
+        button.addEventListener('click',function(){
+          var lang=button.dataset.lang, preview=languagePreviews[lang];if(!preview)return;
+          languageImage.src='assets/droidops-1.0.71/dashboard-'+lang+'.png';
+          languageImage.alt='Actual DroidOps dashboard with menus in '+preview.english;
+          languageCaption.textContent=preview.native;languageCaption.lang=lang;
+          languageAudio.pause();languageAudio.src='assets/droidops-1.0.71/alert-'+lang+'.mp3';languageAudioCaption.textContent='Hear a Kyber Mythic alert in '+preview.english;
+          languageButtons.forEach(function(item){item.setAttribute('aria-pressed',String(item===button))});
+        });
+      });
       document.getElementById('year').textContent = String(new Date().getFullYear());
       var epicInput=document.getElementById('epic-name');
       var copyButton=document.getElementById('copy-epic');

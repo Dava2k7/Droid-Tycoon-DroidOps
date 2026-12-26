@@ -9,6 +9,8 @@ import pkgutil
 from PySide6.QtCore import QDir, QObject, QTemporaryFile, QTimer, QUrl
 from PySide6.QtWidgets import QApplication
 
+from .local_voice import resolve_source
+
 
 def audio():
     app = QApplication.instance()
@@ -30,7 +32,7 @@ class AlertAudio(QObject):
         self.delay.timeout.connect(self.advance)
 
     def enqueue(self, key, source, valid=lambda: True, error=None):
-        item = (key, source, valid, error)
+        item = (key, resolve_source(key, source), valid, error)
         self.queued_at[id(item)] = time.monotonic()
         self.queue.append(item)
         self.advance()

@@ -4,9 +4,11 @@
 
 DroidOps is my Windows companion app for Droid Tycoon. It brings Droid Watch rarity alerts, Drop Timers, Credit Target, Auto Scrap and the CB-23 mission loop into one desktop window.
 
-**Current version: 1.0.70 · Work In Progress · MIT open source**
+**Current version: 1.0.71 · Work In Progress · MIT open source · Windows PC only**
 
-![Danksy DroidOps 1.0.69 dashboard with the SRB Path/Fusion button and live Droid Watch status](docs/assets/droidops-1.0.69/dashboard.png)
+**NEW: Six languages** — English · Español · Français · Deutsch · Português (Brasil) · Italiano. [Preview every language on the website](https://dava2k7.github.io/Droid-Tycoon-DroidOps/#languages).
+
+![Danksy DroidOps 1.0.71 dashboard with English menus](docs/assets/droidops-1.0.71/dashboard-en.png)
 
 [See the individual feature windows](#screenshots)
 
@@ -20,7 +22,21 @@ If DroidOps has been useful to you, you’re welcome to buy me a pint. Completel
 
 If you like my software and would like a chance to meet the man behind the DroidOps companion app, add me on Epic Games: **亗DムNKラY亗**. [Copy my Epic name on the website](https://dava2k7.github.io/Droid-Tycoon-DroidOps/#meet-danksy).
 
-## New in 1.0.70
+## New in 1.0.71 — International edition
+
+- **Six languages in one installer:** choose English, Spanish, French, German, Brazilian Portuguese or Italian in Setup.
+- **Localised menus and alerts:** dashboard, overlays, settings and status messages, with bundled offline spoken alerts for all six languages. The original English recordings remain available.
+- **Experimental multilingual Droid Watch OCR:** additional offline language models and variant/rarity vocabulary. Live non-English game recognition has not yet been verified.
+
+![DroidOps 1.0.71 German dashboard](docs/assets/droidops-1.0.71/dashboard-de.png)
+
+[See all six languages in the interactive gallery](https://dava2k7.github.io/Droid-Tycoon-DroidOps/#languages).
+
+**Recognition note:** Rebirth, Credit Target, lobby detection and Playtime Reward HUD checks are validated for English only. Use English Fortnite for those checks and do not arm shutdown if the readings are uncertain. SRB/Fusion reference images remain in English. The program language is set during installation; to select a different one, close DroidOps and run the full installer again.
+
+[Read the 1.0.71 release notes](docs/RELEASE_NOTES_1.0.71.md).
+
+## Improvements introduced in 1.0.70
 
 - **F7 overlay access:** switch between the game and the overlay without needing Alt-Tab. Gameplay clicks pass through the overlay while Fortnite has focus.
 - **Adaptive window scaling:** the dashboard and overlay controls fit smaller displays and different DPI settings.
@@ -42,7 +58,7 @@ If you like my software and would like a chance to meet the man behind the Droid
 
 ## Download and install
 
-Open this repository's **Releases** section and download **Danksy_DroidOps_1.0.70_Windows_Setup.exe** from the release assets. Run it, follow Setup, and restart Windows if prompted. Then open DroidOps from the desktop or Start menu.
+Open this repository's **Releases** section and download **[Danksy_DroidOps_1.0.71_Windows_Setup.exe](https://github.com/Dava2k7/Droid-Tycoon-DroidOps/releases/tag/v1.0.71)** from the release assets. Run it, select your language in Setup, and restart Windows if prompted. Then open DroidOps from the desktop or Start menu.
 
 The Windows Setup installer includes all required components, voices, alarms and artwork.
 
@@ -53,8 +69,8 @@ GitHub's **Source code** downloads are for the source project. Choose the **Wind
 ## What it does
 
 - **In-game Overlays:** adjustable, lockable quick-access buttons and adjacent pop-ups over the Fortnite window.
-- **Droid Watch:** monitor a selected Sandcrawler notification area with quicker screen capture and announce the exact variant and rarity you have ticked in the new Courtney voice.
-- **Drop Timers:** watch the scheduled Kyber, Mythic and Stellar countdowns, even when Fortnite is out of focus. Enable optional one-minute Courtney voice reminders for each drop.
+- **Droid Watch:** monitor a selected Sandcrawler notification area with quicker screen capture and announce the exact variant and rarity you have ticked in the bundled voice selected during installation (Courtney in English).
+- **Drop Timers:** watch the scheduled Kyber, Mythic and Stellar countdowns, even when Fortnite is out of focus. Enable optional one-minute voice reminders in your installed language for each drop.
 - **Credit Target:** preview your displayed balance and set a credit goal, with optional forced PC shutdown and a cancellable 60-second warning, including recognised lobby returns while armed.
 - **Auto Scrap:** repeat a selected controller input with saved interval and pulse settings. The Playtime Reward check pauses optional nudges when a claim is available or the timer can't be read.
 - **CB-23 Loop:** run the saved mission sequence, with adjustable camera timing and a separate left-turn test.
@@ -64,11 +80,11 @@ GitHub's **Source code** downloads are for the source project. Choose the **Wind
 
 ## Hear the alert voices
 
-[Play the actual Courtney alerts and original chimes on the DroidOps website](https://dava2k7.github.io/Droid-Tycoon-DroidOps/#audio).
+[Play the original English Courtney alert samples and chimes on the DroidOps website](https://dava2k7.github.io/Droid-Tycoon-DroidOps/#audio).
 
 ## Screenshots
 
-Unchanged feature screenshots are from 1.0.69; new overlay and compact dashboard previews are shown above. Actual Qt interface, rendered in an isolated test environment with no game running. Windows fonts and window borders may differ.
+The 1.0.71 dashboard and translated interface gallery are shown above. Representative unchanged feature screenshots are from 1.0.69 and 1.0.70. Actual Qt interface, rendered in an isolated test environment with no game running. Windows fonts and window borders may differ.
 
 ### In-game Overlays
 

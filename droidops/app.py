@@ -1,5 +1,8 @@
 """Droid Tycoon DroidOps — automation, missions and visual droid monitoring."""
 
+from .ui_text import tr, load_installed_language
+from .locale import current_language
+
 import os
 import sys
 import time
@@ -30,6 +33,7 @@ from PySide6.QtGui import (
     QPainter,
     QPen,
     QFont,
+    QFontMetricsF,
     QFontDatabase,
     QRadialGradient,
     QLinearGradient,
@@ -105,6 +109,7 @@ NUDGE_STRENGTH = 0.60
 CB23_RESTART_DELAY = 10
 CB23_FOCUS_TIMEOUT = 30
 CB23_TURN_QUIET_TIME = 1.0
+PICKAXE_STARTUP_GRACE = 1.25
 APP_USER_MODEL_ID = "DaneVanzino.DroidTycoonAutoClickerV1"
 CONTROLS = [
     "Right Trigger",
@@ -330,8 +335,8 @@ class TraceSwitch(QCheckBox):
     def __init__(self, parent):
         super().__init__("Trace", parent)
         self.setFixedSize(77, 22)
-        self.setAccessibleName("Pulse trace")
-        self.setToolTip("Show or hide the moving pulse trace. Controller inputs are unchanged.")
+        self.setAccessibleName(tr("Pulse trace"))
+        self.setToolTip(tr("Show or hide the moving pulse trace. Controller inputs are unchanged."))
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setAttribute(Qt.WidgetAttribute.WA_Hover)
 
@@ -343,7 +348,7 @@ class TraceSwitch(QCheckBox):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.setFont(QFont("Segoe UI", 9, QFont.Weight.DemiBold))
         p.setPen(QColor("#e7ced5" if self.underMouse() else "#bcabb5"))
-        p.drawText(QRectF(0, 0, 40, 22), Qt.AlignmentFlag.AlignVCenter, "Trace")
+        p.drawText(QRectF(0, 0, 40, 22), Qt.AlignmentFlag.AlignVCenter, tr("Trace"))
         on = self.isChecked()
         track = QRectF(41.5, 3.5, 32, 15)
         p.setBrush(QColor("#792f43" if on else "#28242d"))
@@ -367,7 +372,7 @@ class PulseCanvas(QWidget):
         self.trace_enabled = True
         self.setFixedHeight(94)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        self.setAccessibleName("Controller pulse history")
+        self.setAccessibleName(tr("Controller pulse history"))
         self.timer = QTimer(self)
         self.timer.setInterval(25)
         self.timer.timeout.connect(self.tick)
@@ -428,7 +433,7 @@ class PulseCanvas(QWidget):
         w, h = self.width(), self.height()
         p.setFont(QFont("Segoe UI", 9, QFont.Weight.DemiBold))
         p.setPen(QColor("#b5aab0"))
-        p.drawText(QRectF(0, 0, w, 20), Qt.AlignmentFlag.AlignVCenter, "PULSE TRACE")
+        p.drawText(QRectF(0, 0, w, 20), Qt.AlignmentFlag.AlignVCenter, tr("PULSE TRACE"))
         p.drawText(
             QRectF(0, 0, w, 20),
             Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight,
@@ -501,7 +506,7 @@ class MonoWalker(QWidget):
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.advance)
         self.setFixedWidth(100)
-        self.setAccessibleName("Mono Walker animation")
+        self.setAccessibleName(tr("Mono Walker animation"))
 
     def set_running(self, running):
         self.running = running
@@ -529,7 +534,7 @@ class MonoWalker(QWidget):
         p.drawLine(QPointF(1, 15), QPointF(1, max(16, h - 12)))
         p.setPen(QColor("#bfa9b1"))
         p.setFont(QFont("Consolas", 9, QFont.Weight.Bold))
-        p.drawText(QRectF(5, 2, w - 10, 17), Qt.AlignmentFlag.AlignCenter, "MONO WALKER")
+        p.drawText(QRectF(5, 2, w - 10, 17), Qt.AlignmentFlag.AlignCenter, tr("MONO WALKER"))
         frame = self.whack[self.frame] if self.running else self.idle
         available_h = max(40, h - 27)
         height = min(available_h, (w - 4) * self.FRAME_HEIGHT / self.FRAME_WIDTH)
@@ -661,9 +666,15 @@ class GlossButton(QPushButton):
         font.setBold(True)
         font.setPointSize(11 if self.role == "primary" else 10)
         font.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 0.45)
+        if current_language() != "en":
+            available = max(1, face.width() - 16)
+            metrics = QFontMetricsF(font, self)
+            while metrics.horizontalAdvance(self.text()) > available and font.pointSizeF() > 7:
+                font.setPointSizeF(font.pointSizeF() - 0.25)
+                metrics = QFontMetricsF(font, self)
         p.setFont(font)
         ink = "#fff2f5" if enabled else "#a49ca5"
-        if self.role == "connect" and self.text() == "CONNECTED":
+        if self.role == "connect" and self.text() == tr("CONNECTED"):
             ink = "#ffd5dd"
         p.setPen(QColor(ink))
         p.drawText(face.adjusted(7, 0, -7, 0), Qt.AlignmentFlag.AlignCenter, self.text())
@@ -681,8 +692,10 @@ class FrameControlButton(QPushButton):
             "QPushButton { min-width: 0px; min-height: 0px; padding: 0px; border: none; }"
         )
         self.setCursor(Qt.CursorShape.ArrowCursor)
-        self.setToolTip({"min": "Minimise", "max": "Maximise or restore", "close": "Close"}[action])
-        self.setAccessibleName(self.toolTip())
+        self.setToolTip(
+            tr({"min": "Minimise", "max": "Maximise or restore", "close": "Close"}[action])
+        )
+        self.setAccessibleName(tr(self.toolTip()))
         self.sweep = QTimer(self)
         self.sweep.timeout.connect(self._animate)
         self.sweep.start(100)
@@ -837,7 +850,7 @@ class RoundInfoButton(QPushButton):
         font = QFont("Segoe UI", 9, QFont.Weight.Bold)
         p.setFont(font)
         p.setPen(QColor("#fff0f3"))
-        p.drawText(circle, Qt.AlignmentFlag.AlignCenter, "i")
+        p.drawText(circle, Qt.AlignmentFlag.AlignCenter, tr("i"))
         p.end()
 
 
@@ -1087,7 +1100,7 @@ class DutyDial(QWidget):
         p.drawText(QRectF(18, 35, 72, 27), Qt.AlignmentFlag.AlignCenter, f"{self.percent:.0f}%")
         p.setPen(QColor("#b3828d"))
         p.setFont(QFont("Consolas", 7, QFont.Weight.Bold))
-        p.drawText(QRectF(18, 62, 72, 20), Qt.AlignmentFlag.AlignCenter, "DUTY")
+        p.drawText(QRectF(18, 62, 72, 20), Qt.AlignmentFlag.AlignCenter, tr("DUTY"))
         p.end()
 
 
@@ -1155,7 +1168,10 @@ class DepthLabel(QLabel):
     def sizeHint(self):
         size = super().sizeHint()
         if self.objectName() in self.DISPLAY:
-            return QSize(size.width() + int(len(self.text()) * 1.5) + 6, size.height() + 3)
+            width = size.width() + int(len(self.text()) * 1.5) + 6
+            if current_language() != "en" and self.objectName() == "statusTitle":
+                width = min(width, 330)
+            return QSize(width, size.height() + 3)
         return size
 
     def minimumSizeHint(self):
@@ -1186,6 +1202,13 @@ class DepthLabel(QLabel):
         path.addText(0, 0, font, self.text())
         bounds = path.boundingRect()
         area = self.contentsRect()
+        if current_language() != "en" and self.objectName() == "statusTitle":
+            max_width = max(1, area.width() - 8)
+            while bounds.width() > max_width and font.pixelSize() > 14:
+                font.setPixelSize(font.pixelSize() - 1)
+                path = QPainterPath()
+                path.addText(0, 0, font, self.text())
+                bounds = path.boundingRect()
         align = self.alignment()
         if align & Qt.AlignmentFlag.AlignHCenter:
             x = area.center().x() - bounds.width() / 2 - bounds.left()
@@ -1256,7 +1279,7 @@ class CreatorCredit(DepthLabel):
         self.font_family = self._hidden_font_family
         self.setFont(QFont(self.font_family))
         self.setStyleSheet(self._hidden_style)
-        self.setText(self.SECRET)
+        self.setText(tr(self.SECRET))
         self.click_count = 0
         self.setCursor(Qt.CursorShape.PointingHandCursor)
 
@@ -1271,7 +1294,7 @@ class CreatorCredit(DepthLabel):
                     self.font_family = "Segoe UI"
                     self.setFont(QFont(self.font_family))
                     self.setStyleSheet(f'{self._hidden_style} font-family: "Segoe UI";')
-                    self.setText(self.REVEALED)
+                    self.setText(tr(self.REVEALED))
                     self.setCursor(Qt.CursorShape.ArrowCursor)
                     self.reveal_timer.start(5000)
             event.accept()
@@ -1394,7 +1417,7 @@ class Clicker(QMainWindow):
             | Qt.WindowType.FramelessWindowHint
             | Qt.WindowType.MSWindowsFixedSizeDialogHint
         )
-        self.setWindowTitle("Droid Tycoon DroidOps")
+        self.setWindowTitle(tr("Droid Tycoon DroidOps"))
         self.setWindowIcon(QIcon(str(resource("app.ico"))))
         self.setFixedSize(1080, 780)
         self._dashboard_view = None
@@ -1495,9 +1518,9 @@ class Clicker(QMainWindow):
         brand = QVBoxLayout()
         brand.setSpacing(0)
         brand.setContentsMargins(0, 4, 0, 0)  # Two-pixel optical nudge down.
-        self.brand_line = label("DROID TYCOON", "brandLine")
+        self.brand_line = label(tr("DROID TYCOON"), "brandLine")
         self.brand_line.setAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter)
-        self.product_title = label("DROIDOPS", "headerTitle")
+        self.product_title = label(tr("DROIDOPS"), "headerTitle")
         self.product_title.setAlignment(
             Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter
         )
@@ -1515,11 +1538,11 @@ class Clicker(QMainWindow):
         status_row.setSpacing(7)
         status_row.addStretch(1)
         self.orb = ModeIndicator()
-        self.badge = label("OFFLINE", "badge")
+        self.badge = label(tr("OFFLINE"), "badge")
         status_row.addWidget(self.orb, 0, Qt.AlignmentFlag.AlignVCenter)
         status_row.addWidget(self.badge, 0, Qt.AlignmentFlag.AlignVCenter)
         status_stack.addLayout(status_row)
-        self.controller_caption = label("VIRTUAL INPUT   //   XBOX 360", "code")
+        self.controller_caption = label(tr("VIRTUAL INPUT   //   XBOX 360"), "code")
         self.controller_caption.setAlignment(
             Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
         )
@@ -1536,8 +1559,8 @@ class Clicker(QMainWindow):
             button = FrameControlButton(action, controls)
             if action == "max":
                 button.setEnabled(False)
-                button.setToolTip("Window size is fixed")
-                button.setAccessibleName("Window size is fixed")
+                button.setToolTip(tr("Window size is fixed"))
+                button.setAccessibleName(tr("Window size is fixed"))
             button.clicked.connect(handler)
             row.addWidget(button)
         header.window_controls = controls
@@ -1583,12 +1606,12 @@ class Clicker(QMainWindow):
         self.status_layout = sr
         st = QVBoxLayout()
         st.setSpacing(1)
-        self.status = label("Not connected", "statusTitle")
-        self.detail = label("Connect the virtual controller to begin.", "detail", True)
+        self.status = label(tr("Not connected"), "statusTitle")
+        self.detail = label(tr("Connect the virtual controller to begin."), "detail", True)
         st.addWidget(self.status)
         st.addWidget(self.detail)
         sr.addLayout(st, 1)
-        self.connect_btn = GlossButton("CONNECT", "connect")
+        self.connect_btn = GlossButton(tr("CONNECT"), "connect")
         self.connect_btn.setMinimumWidth(126)
         self.connect_btn.clicked.connect(self.connect_pad)
         sr.addWidget(self.connect_btn, 0, Qt.AlignmentFlag.AlignVCenter)
@@ -1604,20 +1627,21 @@ class Clicker(QMainWindow):
         cv.setSpacing(0)
         self.config_layout = cv
         titleRow = QHBoxLayout()
-        self.config_title = label("SIGNAL CONFIGURATION", "micro")
+        self.config_title = label(tr("SIGNAL CONFIGURATION"), "micro")
         titleRow.addWidget(self.config_title)
         titleRow.addStretch()
-        self.config_manual = label("MANUAL OVERRIDE", "code")
+        self.config_manual = label(tr("MANUAL OVERRIDE"), "code")
         titleRow.addWidget(self.config_manual)
         cv.addLayout(titleRow)
         cv.addSpacing(8)
         self.config_gap_1 = cv.itemAt(cv.count() - 1).spacerItem()
-        self.input_label = label("CONTROLLER INPUT", "fieldLabel")
+        self.input_label = label(tr("CONTROLLER INPUT"), "fieldLabel")
         cv.addWidget(self.input_label)
         cv.addSpacing(6)
         self.config_gap_2 = cv.itemAt(cv.count() - 1).spacerItem()
         self.control = DepthComboBox()
-        self.control.addItems(CONTROLS)
+        for control in CONTROLS:
+            self.control.addItem(tr(control), control)
         self.control.setStyleSheet(
             f'QComboBox::down-arrow {{ image: url("{resource("chevron.png").as_posix()}"); width: 16px; height: 16px; }}'
         )
@@ -1629,7 +1653,7 @@ class Clicker(QMainWindow):
         self.timing_layout = timing
         c1 = QVBoxLayout()
         c1.setSpacing(5)
-        self.interval_label = label("INTERVAL  /  MS", "fieldLabel")
+        self.interval_label = label(tr("INTERVAL  /  MS"), "fieldLabel")
         c1.addWidget(self.interval_label)
         self.interval = DepthSpinBox()
         self.interval.setRange(75, 60000)
@@ -1642,7 +1666,7 @@ class Clicker(QMainWindow):
         timing.addLayout(c1, 1)
         c2 = QVBoxLayout()
         c2.setSpacing(5)
-        self.pulse_label = label("PULSE  /  MS", "fieldLabel")
+        self.pulse_label = label(tr("PULSE  /  MS"), "fieldLabel")
         c2.addWidget(self.pulse_label)
         self.pulse = DepthSpinBox()
         self.pulse.setRange(10, 59999)
@@ -1658,7 +1682,7 @@ class Clicker(QMainWindow):
         self.timing_right = c2
         cv.addSpacing(6)
         self.config_gap_4 = cv.itemAt(cv.count() - 1).spacerItem()
-        self.hint_label = label("PULSE DURATION MUST BE SHORTER THAN INTERVAL", "hint")
+        self.hint_label = label(tr("PULSE DURATION MUST BE SHORTER THAN INTERVAL"), "hint")
         cv.addWidget(self.hint_label)
         cv.addStretch()
         right.addWidget(config)
@@ -1672,18 +1696,18 @@ class Clicker(QMainWindow):
         mv.setSpacing(0)
         self.monitor_layout = mv
         mh = QHBoxLayout()
-        mh.addWidget(label("LIVE TELEMETRY", "micro"))
+        mh.addWidget(label(tr("LIVE TELEMETRY"), "micro"))
         mh.addStretch()
-        self.control_readout = label("Right Trigger", "monitorValue")
+        self.control_readout = label(tr("Right Trigger"), "monitorValue")
         mh.addWidget(self.control_readout)
         mv.addLayout(mh)
         signal = QHBoxLayout()
         signal.setSpacing(9)
         countcol = QVBoxLayout()
         countcol.setSpacing(0)
-        self.count = label("0", "count")
+        self.count = label(tr("0"), "count")
         countcol.addWidget(self.count)
-        self.count_label = label("PULSES SENT", "fieldLabel")
+        self.count_label = label(tr("PULSES SENT"), "fieldLabel")
         countcol.addWidget(self.count_label)
         countcol.addStretch()
         signal.addLayout(countcol)
@@ -1714,26 +1738,26 @@ class Clicker(QMainWindow):
         actions = QHBoxLayout()
         actions.setSpacing(9)
         self.actions_layout = actions
-        self.srb_btn = GlossButton("SRB PATH/FUSION", "secondary")
-        self.srb_btn.setToolTip("Open the six SRB cycle paths and the Fusion Recipe Guide")
+        self.srb_btn = GlossButton(tr("SRB PATH/FUSION"), "secondary")
+        self.srb_btn.setToolTip(tr("Open the six SRB cycle paths and the Fusion Recipe Guide"))
         self.srb_btn.clicked.connect(lambda: open_reference_menu(self))
-        self.start_btn = GlossButton("▶   AUTO SCRAP", "primary")
+        self.start_btn = GlossButton(tr("▶   AUTO SCRAP"), "primary")
         self.start_btn.setToolTip(
-            "Repeat the selected input. Nudge only while Playtime Reward is counting down."
+            tr("Repeat the selected input. Nudge only while Playtime Reward is counting down.")
         )
         self.start_btn.clicked.connect(self.start)
-        self.credit_btn = GlossButton("CREDIT TARGET", "secondary")
-        self.credit_btn.setToolTip("Preview your balance or arm PC shutdown at a credit target")
+        self.credit_btn = GlossButton(tr("CREDIT TARGET"), "secondary")
+        self.credit_btn.setToolTip(tr("Preview your balance or arm PC shutdown at a credit target"))
         self.credit_dialog = CreditDialog(self)
         self.credit_dialog.state_changed.connect(self.credit_state)
         self.credit_btn.clicked.connect(self.credit_dialog.open_panel)
-        self.drop_btn = GlossButton("TIMERS/ALERTS", "secondary")
-        self.drop_btn.setToolTip("Droid Watch, World Mission, Rebirth, and Droid Drop Timer")
-        self.cb23_btn = GlossButton("F9  ·  CB-23 LOOP", "secondary")
-        self.cb23_btn.setToolTip("Open CB-23 settings. F9 starts the loop with saved settings.")
+        self.drop_btn = GlossButton(tr("TIMERS/ALERTS"), "secondary")
+        self.drop_btn.setToolTip(tr("Droid Watch, World Mission, Rebirth, and Droid Drop Timer"))
+        self.cb23_btn = GlossButton(tr("F9  ·  CB-23 LOOP"), "secondary")
+        self.cb23_btn.setToolTip(tr("Open CB-23 settings. F9 starts the loop with saved settings."))
         self.cb23_btn.clicked.connect(self.configure_cb23)
-        self.stop_btn = GlossButton("F8  ·  STOP", "danger")
-        self.stop_btn.setToolTip("Stop the current action (F8)")
+        self.stop_btn = GlossButton(tr("F8  ·  STOP"), "danger")
+        self.stop_btn.setToolTip(tr("Stop the current action (F8)"))
         self.stop_btn.setEnabled(False)
         self.stop_btn.clicked.connect(self.stop)
         for button in (
@@ -1755,16 +1779,16 @@ class Clicker(QMainWindow):
         footer.setContentsMargins(17, 5, 17, 5)
         # The footer shows the live Watch status and opens its settings.
         # Keep the separate circled-i guide immediately to its right.
-        self.watch_status_info_text_btn = QPushButton("DROID WATCH INFO")
+        self.watch_status_info_text_btn = QPushButton(tr("DROID WATCH INFO"))
         self.watch_status_info_text_btn.setObjectName("footerInfoText")
-        self.watch_status_info_text_btn.setAccessibleName("Droid Watch Info: open settings")
-        self.watch_status_info_text_btn.setToolTip("Open Droid Watch settings")
+        self.watch_status_info_text_btn.setAccessibleName(tr("Droid Watch Info: open settings"))
+        self.watch_status_info_text_btn.setToolTip(tr("Open Droid Watch settings"))
         self.watch_status_info_text_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.watch_status_info_text_btn.clicked.connect(lambda: self.droid_alert.configure())
         self.watch_status_info_btn = RoundInfoButton()
         self.watch_status_info_btn.setObjectName("watchStatusInfo")
-        self.watch_status_info_btn.setAccessibleName("Droid Watch status information")
-        self.watch_status_info_btn.setToolTip("Open the complete Droid Watch status guide")
+        self.watch_status_info_btn.setAccessibleName(tr("Droid Watch status information"))
+        self.watch_status_info_btn.setToolTip(tr("Open the complete Droid Watch status guide"))
         self.watch_status_info_btn.clicked.connect(self.show_watch_status_info)
         watch_actions = QHBoxLayout()
         watch_actions.setContentsMargins(0, 0, 0, 0)
@@ -1778,7 +1802,7 @@ class Clicker(QMainWindow):
         info_actions = QHBoxLayout()
         info_actions.setContentsMargins(0, 2, 0, 0)
         footer.addLayout(info_actions)
-        self.timer_status = QPushButton("TIMERS OFF")
+        self.timer_status = QPushButton(tr("TIMERS OFF"))
         self.timer_status.setObjectName("footerAction")
         self.timer_status.setFixedHeight(23)
         self.timer_status.setAttribute(Qt.WidgetAttribute.WA_LayoutUsesWidgetRect)
@@ -1789,27 +1813,29 @@ class Clicker(QMainWindow):
         footer.addStretch()
         # Retain the original one-shot controller test without making it the
         # primary Watch Droid action; this is used by the controller routines.
-        self.input_test_btn = QPushButton("TEST INPUT")
-        self.input_test_btn.setToolTip("Send one test controller pulse and a short anti-idle nudge")
+        self.input_test_btn = QPushButton(tr("TEST INPUT"))
+        self.input_test_btn.setToolTip(
+            tr("Send one test controller pulse and a short anti-idle nudge")
+        )
         self.input_test_btn.setObjectName("footerAction")
         self.input_test_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.input_test_btn.clicked.connect(self.test_pulse)
         right_actions = QHBoxLayout()
         right_actions.setContentsMargins(0, 2, 0, 0)
-        self.overlay_btn = QPushButton("OVERLAYS")
+        self.overlay_btn = QPushButton(tr("OVERLAYS"))
         self.overlay_btn.setObjectName("footerAction")
-        self.overlay_btn.setToolTip("Size, position and lock the Fortnite button overlays")
+        self.overlay_btn.setToolTip(tr("Size, position and lock the Fortnite button overlays"))
         self.overlay_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         right_actions.addWidget(self.overlay_btn, 0, Qt.AlignmentFlag.AlignVCenter)
         right_actions.addWidget(self.input_test_btn, 0, Qt.AlignmentFlag.AlignVCenter)
         footer.addLayout(right_actions)
-        self.alert_history_btn = QPushButton("HISTORY  0")
-        self.alert_history_btn.setToolTip("View time-stamped droid alarms in this session only")
+        self.alert_history_btn = QPushButton(tr("HISTORY  0"))
+        self.alert_history_btn.setToolTip(tr("View time-stamped droid alarms in this session only"))
         self.alert_history_btn.setObjectName("footerAction")
         self.alert_history_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.alert_history_btn.clicked.connect(self.droid_alert.show_history)
         self.droid_alert.history_changed.connect(
-            lambda count: self.alert_history_btn.setText(f"HISTORY  {count}")
+            lambda count: self.alert_history_btn.setText(tr(f"HISTORY  {count}"))
         )
         right_actions.addWidget(self.alert_history_btn, 0, Qt.AlignmentFlag.AlignVCenter)
         for button in (
@@ -2231,12 +2257,12 @@ class Clicker(QMainWindow):
     def update_visual(self):
         self.visual.set_values(self.interval.value(), self.pulse.value())
         self.dial.set_values(self.interval.value(), self.pulse.value())
-        self.control_readout.setText(self.control.currentText())
+        self.control_readout.setText(tr(self.control.currentText()))
         self.settings.setValue("timing/interval_ms", self.interval.value())
         self.settings.setValue("timing/pulse_ms", self.pulse.value())
 
     def show_error(self, title, details):
-        QMessageBox.critical(self, title, details)
+        QMessageBox.critical(self, tr(title), tr(details))
 
     def connect_pad(self):
         if self.pad is not None:
@@ -2252,20 +2278,22 @@ class Clicker(QMainWindow):
                 pad.update()
                 self.pad = pad
         except Exception as exc:
-            self.status.setText("Connection failed")
+            self.status.setText(tr("Connection failed"))
             self.orb.set_mode("idle")
-            self.badge.setText("OFFLINE")
-            self.detail.setText("Check that ViGEmBus is installed, then restart Windows if needed.")
+            self.badge.setText(tr("OFFLINE"))
+            self.detail.setText(
+                tr("Check that ViGEmBus is installed, then restart Windows if needed.")
+            )
             self.show_error(
                 "Controller connection failed",
                 f"The virtual controller could not be created.\n\nInstall ViGEmBus 1.22.0 and retry.\n\nDetails: {exc}",
             )
             return False
-        self.status.setText("Controller connected")
+        self.status.setText(tr("Controller connected"))
         self.orb.set_mode("ready")
-        self.badge.setText("CONNECTED")
-        self.detail.setText("Virtual Xbox 360 device is ready to pulse.")
-        self.connect_btn.setText("CONNECTED")
+        self.badge.setText(tr("CONNECTED"))
+        self.detail.setText(tr("Virtual Xbox 360 device is ready to pulse."))
+        self.connect_btn.setText(tr("CONNECTED"))
         self.connect_btn.setEnabled(False)
         # The connected halo remains visible without a separate FX mode.
         return True
@@ -2274,7 +2302,7 @@ class Clicker(QMainWindow):
         interval, pulse = self.interval.value(), self.pulse.value()
         if pulse >= interval:
             QMessageBox.warning(
-                self, "Check pulse timing", "The pulse must be shorter than the interval."
+                self, tr("Check pulse timing"), tr("The pulse must be shorter than the interval.")
             )
             return None
         return interval / 1000, pulse / 1000
@@ -2365,7 +2393,7 @@ class Clicker(QMainWindow):
         timing = self.get_timing()
         if timing is None:
             return
-        control = self.control.currentText()
+        control = self.control.currentData()
         duration = timing[1]
         self.input_test_btn.setEnabled(False)
         self.cb23_btn.setEnabled(False)
@@ -2383,7 +2411,7 @@ class Clicker(QMainWindow):
     def on_tested(self, control):
         self.input_test_btn.setEnabled(True)
         self.cb23_btn.setEnabled(True)
-        self.detail.setText(f"One {control} pulse sent successfully.")
+        self.detail.setText(tr(f"One {control} pulse sent successfully."))
 
     def on_error(self, error):
         self.input_test_btn.setEnabled(not self.running)
@@ -2399,7 +2427,7 @@ class Clicker(QMainWindow):
         if not self.input_test_btn.isEnabled():
             return
         interval, duration = timing
-        control = self.control.currentText()
+        control = self.control.currentData()
         self.begin_session(
             "Auto Scrap active",
             f"Sending {control} every {self.interval.value()} ms.",
@@ -2416,10 +2444,10 @@ class Clicker(QMainWindow):
     def begin_session(self, status, detail, count_label):
         self.stop_event.clear()
         self.running = True
-        self.count.setText("0")
-        self.count_label.setText(count_label)
-        self.status.setText(status)
-        self.detail.setText(detail)
+        self.count.setText(tr("0"))
+        self.count_label.setText(tr(count_label))
+        self.status.setText(tr(status))
+        self.detail.setText(tr(detail))
         for control in (
             self.start_btn,
             self.input_test_btn,
@@ -2431,24 +2459,26 @@ class Clicker(QMainWindow):
             control.setEnabled(False)
         self.stop_btn.setEnabled(True)
         self.orb.set_mode("active")
-        self.badge.setText("ACTIVE")
+        self.badge.setText(tr("ACTIVE"))
 
     def configure_cb23(self, *, modeless=False, panel_parent=None):
         if self.running or not self.input_test_btn.isEnabled() or not self.connect_pad():
             return
         dialog = QDialog(panel_parent if panel_parent is not None else self)
-        dialog.setWindowTitle("CB-23 Mission Loop")
+        dialog.setWindowTitle(tr("CB-23 Mission Loop"))
         dialog.setObjectName("cb23Settings")
         dialog.setStyleSheet("QDialog#cb23Settings { background: #18151a; color: #f5f0f1; }")
         form = QFormLayout(dialog)
         instructions = QLabel(
-            "Stand facing the Astromech terminal with the claim point 90° to your left. "
-            "Check the menu starts at the top, then use Test Left Turn to calibrate your camera. "
-            "Right Stick uses Xbox inputs and can run in the background. Mouse needs Fortnite in focus. "
-            "If buttons work but the camera does not, turn Fortnite's Lock Input Method as Mouse off. "
-            "Press F9 to start with saved settings, or F10 from inside Fortnite "
-            "to test your saved left turn while the game has focus. "
-            "F8 stops the loop."
+            tr(
+                "Stand facing the Astromech terminal with the claim point 90° to your left. "
+                "Check the menu starts at the top, then use Test Left Turn to calibrate your camera. "
+                "Right Stick uses Xbox inputs and can run in the background. Mouse needs Fortnite in focus. "
+                "If buttons work but the camera does not, turn Fortnite's Lock Input Method as Mouse off. "
+                "Press F9 to start with saved settings, or F10 from inside Fortnite "
+                "to test your saved left turn while the game has focus. "
+                "F8 stops the loop."
+            )
         )
         instructions.setWordWrap(True)
         form.addRow(instructions)
@@ -2471,10 +2501,10 @@ class Clicker(QMainWindow):
             if key == "nudge_return_ms":
                 spin.setSingleStep(5)
                 spin.setToolTip(
-                    "Increase slightly for forward drift, or decrease for backward drift."
+                    tr("Increase slightly for forward drift, or decrease for backward drift.")
                 )
             fields[key] = spin
-            form.addRow(title, spin)
+            form.addRow(tr(title), spin)
         for key, title, buttons in (
             ("camera_input", "Camera input", ["Right Stick", "Mouse"]),
             ("interact", "Interact and claim button", CONTROLS),
@@ -2482,14 +2512,15 @@ class Clicker(QMainWindow):
             ("confirm", "Extra launch / confirm button", ["None", *CONTROLS]),
         ):
             combo = QComboBox()
-            combo.addItems(buttons)
-            combo.setCurrentText(getattr(saved, key))
+            for button in buttons:
+                combo.addItem(tr(button), button)
+            combo.setCurrentIndex(max(0, combo.findData(getattr(saved, key))))
             fields[key] = combo
-            form.addRow(title, combo)
+            form.addRow(tr(title), combo)
 
         def save_settings():
             values = {
-                key: widget.value() if isinstance(widget, QSpinBox) else widget.currentText()
+                key: widget.value() if isinstance(widget, QSpinBox) else widget.currentData()
                 for key, widget in fields.items()
             }
             for key, value in values.items():
@@ -2510,7 +2541,7 @@ class Clicker(QMainWindow):
             ("Save Settings", save_settings),
             ("Cancel", dialog.reject),
         ):
-            button = QPushButton(title)
+            button = QPushButton(tr(title))
             button.clicked.connect(action)
             actions.addWidget(button)
         form.addRow(actions)
@@ -2738,24 +2769,62 @@ class Clicker(QMainWindow):
         # The default harvesting input is Right Trigger. Do not modify other
         # user-selected input loops or CB-23/Test Input.
         guard = PickaxeGuard(is_fortnite_window) if control == "Right Trigger" else None
+
+        def tap_pickaxe():
+            # Release Y even if F8 is pressed during the correction.
+            with self.pad_lock:
+                if self.stop_event.is_set():
+                    return False
+                try:
+                    self.press("Y")
+                    self.stop_event.wait(0.075)
+                finally:
+                    self.release("Y")
+            return not self.stop_event.wait(0.20)
+
         try:
             reward.start()
+            startup_pending = guard is not None
             if guard is not None:
                 guard.start()
+                deadline = time.monotonic() + PICKAXE_STARTUP_GRACE
+                while not self.stop_event.is_set():
+                    action = guard.startup_action(time.monotonic())
+                    if action == "ready":
+                        startup_pending = False
+                        break
+                    if action == "recover":
+                        startup_pending = False
+                        if not tap_pickaxe():
+                            return
+                        # A positively observed wrong slot warrants at most one
+                        # correction. Seek confirmation for the remaining short
+                        # grace period, but an uncertain follow-up cannot block startup.
+                    if time.monotonic() >= deadline:
+                        self.events.mission_status.emit(
+                            "Auto Scrap started — pickaxe not yet verified. "
+                            "Select the pickaxe manually if needed."
+                        )
+                        break
+                    if self.stop_event.wait(0.05):
+                        return
+                next_tick = time.perf_counter()
             while not self.stop_event.is_set():
-                if guard is not None and guard.consume(time.monotonic()):
-                    # Use the ordinary controller interface and release Y even
-                    # if F8 is pressed during the recovery. No repeat unless a
-                    # fresh visible pickaxe has re-armed the guard.
-                    with self.pad_lock:
-                        if self.stop_event.is_set():
+                if guard is not None and startup_pending:
+                    # The user requested that Auto Scrap start even if the HUD
+                    # is uncertain. Keep the initial recognition opportunistic,
+                    # but never toggle Y on unknown, stale or ambiguous frames.
+                    action = guard.startup_action(time.monotonic())
+                    if action == "ready":
+                        startup_pending = False
+                    elif action == "recover":
+                        startup_pending = False
+                        if not tap_pickaxe():
                             break
-                        try:
-                            self.press("Y")
-                            self.stop_event.wait(0.075)
-                        finally:
-                            self.release("Y")
-                    if self.stop_event.wait(0.20):
+                        next_tick = time.perf_counter()
+                if guard is not None and guard.consume(time.monotonic()):
+                    # Keep the existing one-shot recovery for later slot changes.
+                    if not tap_pickaxe():
                         break
                     next_tick = time.perf_counter()
                 nudge = reward.due(time.monotonic(), NUDGE_INTERVAL)
@@ -2821,12 +2890,12 @@ class Clicker(QMainWindow):
         current = text.removeprefix("DROID WATCH / ") if text != "DROID WATCH" else "OFF"
         self._watch_footer_state = footer_state
         button = self.watch_status_info_text_btn
-        caption = f"DROID WATCH INFO / {current}"
+        caption = tr(f"DROID WATCH INFO / {current}")
         button.setText(button.fontMetrics().elidedText(caption, Qt.TextElideMode.ElideRight, 340))
-        button.setAccessibleName(f"Droid Watch Info: {current}. Open settings")
-        button.setToolTip(f"Open Droid Watch settings\n{current}\n{status}".rstrip())
+        button.setAccessibleName(tr(f"Droid Watch Info: {current}. Open settings"))
+        button.setToolTip(tr(f"Open Droid Watch settings\n{current}\n{status}".rstrip()))
         self.watch_status_info_btn.setToolTip(
-            f"Open Droid Watch status guide (current: {footer_state})"
+            tr(f"Open Droid Watch status guide (current: {footer_state})")
         )
         if hasattr(self, "timer_menu"):
             self.timer_menu.update_watch_status()
@@ -2835,7 +2904,7 @@ class Clicker(QMainWindow):
         """Display every scanner status without changing monitoring or focus."""
         guide = QDialog(self)
         guide.setObjectName("droidWatchStatusGuide")
-        guide.setWindowTitle("Droid Watch — Status Information")
+        guide.setWindowTitle(tr("Droid Watch — Status Information"))
         guide.setModal(True)
         guide.setMinimumWidth(660)
         guide.setStyleSheet("""
@@ -2880,24 +2949,25 @@ class Clicker(QMainWindow):
         root.setContentsMargins(22, 20, 22, 18)
         root.setSpacing(9)
 
-        heading = QLabel("DROID WATCH / STATUS GUIDE", guide)
+        heading = QLabel(tr("DROID WATCH / STATUS GUIDE"), guide)
         heading.setObjectName("watchGuideTitle")
         root.addWidget(heading)
-        subtitle = QLabel("What the live scanner indicator means", guide)
+        subtitle = QLabel(tr("What the live scanner indicator means"), guide)
         subtitle.setObjectName("watchGuideSubtitle")
         root.addWidget(subtitle)
 
         current = QLabel(
-            f"CURRENT STATUS: DROID WATCH / {getattr(self, '_watch_footer_state', 'OFF')}", guide
+            tr(f"CURRENT STATUS: DROID WATCH / {getattr(self, '_watch_footer_state', 'OFF')}"),
+            guide,
         )
         current.setObjectName("watchGuideCurrent")
         root.addWidget(current)
 
         columns = QHBoxLayout()
-        first = QLabel("STATUS DISPLAYED", guide)
+        first = QLabel(tr("STATUS DISPLAYED"), guide)
         first.setObjectName("watchGuideColumn")
         first.setMinimumWidth(230)
-        second = QLabel("MEANING", guide)
+        second = QLabel(tr("MEANING"), guide)
         second.setObjectName("watchGuideColumn")
         columns.addWidget(first)
         columns.addWidget(second, 1)
@@ -2917,10 +2987,10 @@ class Clicker(QMainWindow):
             content = QHBoxLayout(item)
             content.setContentsMargins(12, 9, 12, 9)
             content.setSpacing(10)
-            name = QLabel(status_name, item)
+            name = QLabel(tr(status_name), item)
             name.setObjectName("watchGuideStatus")
             name.setMinimumWidth(230)
-            explanation = QLabel(meaning, item)
+            explanation = QLabel(tr(meaning), item)
             explanation.setObjectName("watchGuideMeaning")
             explanation.setWordWrap(True)
             content.addWidget(name)
@@ -2928,14 +2998,14 @@ class Clicker(QMainWindow):
             root.addWidget(item)
 
         diagnostic = QLabel(
-            f"LATEST SCANNER MESSAGE: {self.droid_alert.state or 'No scanner message'}", guide
+            tr(f"LATEST SCANNER MESSAGE: {self.droid_alert.state or 'No scanner message'}"), guide
         )
         diagnostic.setObjectName("watchGuideDetail")
         diagnostic.setWordWrap(True)
         root.addWidget(diagnostic)
         close_row = QHBoxLayout()
         close_row.addStretch()
-        close = QPushButton("CLOSE", guide)
+        close = QPushButton(tr("CLOSE"), guide)
         close.setObjectName("watchGuideClose")
         close.clicked.connect(guide.accept)
         close_row.addWidget(close)
@@ -2943,9 +3013,9 @@ class Clicker(QMainWindow):
         guide.exec()
 
     def credit_state(self, armed, caption):
-        self.credit_btn.setText("CREDIT TARGET")
+        self.credit_btn.setText(tr("CREDIT TARGET"))
         self.credit_btn.setToolTip(
-            caption if armed else "Preview your balance or arm PC shutdown at a credit target"
+            tr(caption if armed else "Preview your balance or arm PC shutdown at a credit target")
         )
         self.credit_btn.role = "danger" if armed else "secondary"
         self.credit_btn.update()
@@ -2959,21 +3029,21 @@ class Clicker(QMainWindow):
     def stop_auto_scrap(self):
         # The Auto Scrap toggle only stops that session, never the separately
         # armed shutdown or another action. F8 retains its existing emergency stop.
-        if self.running and self.count_label.text() == "PULSES SENT":
+        if self.running and self.count_label.text() == tr("PULSES SENT"):
             self._stop_running_action()
 
     def _stop_running_action(self):
         self.stop_event.set()
         self.mono.set_running(False)
         if self.running:
-            self.status.setText("Stopping…")
+            self.status.setText(tr("Stopping…"))
             self.stop_btn.setEnabled(False)
 
     def on_count(self, number):
-        self.count.setText(f"{number:,}")
+        self.count.setText(tr(f"{number:,}"))
 
     def on_mission_status(self, status):
-        self.detail.setText(status)
+        self.detail.setText(tr(status))
 
     def on_finished(self, reason):
         self.running = False
@@ -2981,16 +3051,16 @@ class Clicker(QMainWindow):
         self.dial.set_state(False)
         self.mono.set_running(False)
         self.orb.set_mode("stopped")
-        self.badge.setText("READY")
-        self.status.setText(reason)
+        self.badge.setText(tr("READY"))
+        self.status.setText(tr(reason))
         if reason == "Turn sent":
             report = getattr(
                 self, "turn_test_report", "Left-turn input sent. Check the camera in Fortnite."
             )
-            self.detail.setText(report)
-            self.detail.setToolTip(report)
+            self.detail.setText(tr(report))
+            self.detail.setToolTip(tr(report))
         elif reason not in ("CB-23 loop stopped", "CB-23 loop failed", "Controller reset failed"):
-            self.detail.setText("Controller connected and ready for another session.")
+            self.detail.setText(tr("Controller connected and ready for another session."))
         self.start_btn.setEnabled(True)
         self.input_test_btn.setEnabled(True)
         self.stop_btn.setEnabled(self.credit_dialog.target is not None)
@@ -3155,6 +3225,7 @@ def configure_main_taskbar(window):
 
 
 def main():
+    load_installed_language()
     # Match the installer shortcuts so Windows associates the running window
     # with this app's icon instead of a previously pinned executable.
     shell32 = ctypes.windll.shell32
@@ -3169,11 +3240,15 @@ def main():
     try:
         lock = acquire_gui_lock()
     except OSError as exc:
-        QMessageBox.warning(None, "DroidOps", f"Cannot initialise the single-instance check: {exc}")
+        QMessageBox.warning(
+            None, tr("DroidOps"), tr(f"Cannot initialise the single-instance check: {exc}")
+        )
         sys.exit(1)
     if lock is None:
         QMessageBox.information(
-            None, "DroidOps", "DroidOps is already running, or the instance lock is unavailable."
+            None,
+            tr("DroidOps"),
+            tr("DroidOps is already running, or the instance lock is unavailable."),
         )
         sys.exit(0)
     app.setStyleSheet(STYLE)

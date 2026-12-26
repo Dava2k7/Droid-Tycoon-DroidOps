@@ -57,6 +57,7 @@ class RewardTests(unittest.TestCase):
             patch.object(view, "RewardNudge") as observer,
             patch.object(view, "PickaxeGuard") as guard,
         ):
+            guard.return_value.startup_action.return_value = "ready"
             guard.return_value.consume.return_value = False
             observer.return_value.due.side_effect = enabled
             view.Clicker.loop(controller, "Right Trigger", 0.001, 0.0005)

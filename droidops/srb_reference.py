@@ -1,5 +1,7 @@
 """Offline SRB cycle paths and fusion recipes."""
 
+from .ui_text import tr
+
 from PySide6.QtCore import QEvent, QPoint, QSize, Qt, Signal
 from PySide6.QtGui import QPixmap, QPainter, QShortcut, QKeySequence
 from PySide6.QtWidgets import QSlider
@@ -75,8 +77,10 @@ class ImageViewport(QScrollArea):
         self.zoom = 100
         self.fit = True
         self.picture = ReferenceImage(image)
-        self.picture.setAccessibleName(f"{title} reference image")
-        self.picture.setToolTip("Wheel to zoom here. Drag to pan. Double-click for detail or Fit.")
+        self.picture.setAccessibleName(tr(f"{title} reference image"))
+        self.picture.setToolTip(
+            tr("Wheel to zoom here. Drag to pan. Double-click for detail or Fit.")
+        )
         self._drag = None
         self.picture.installEventFilter(self)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
@@ -240,7 +244,7 @@ def open_reference(parent, title, filename):
     dlg = QDialog(None, Qt.WindowType.Window)
     dlg.setWindowIcon(parent.windowIcon())
     dlg.setObjectName("srbReference")
-    dlg.setWindowTitle(f"DroidOps | {title}")
+    dlg.setWindowTitle(tr(f"DroidOps | {title}"))
     dlg.setStyleSheet(STYLE)
     dlg.setSizeGripEnabled(True)
     root = QVBoxLayout(dlg)
@@ -249,7 +253,7 @@ def open_reference(parent, title, filename):
     image = QPixmap(str(asset_path("references") / filename))
     buttons = QHBoxLayout()
     if image.isNull():
-        message = QLabel("This reference image could not be opened.")
+        message = QLabel(tr("This reference image could not be opened."))
         message.setWordWrap(True)
         root.addWidget(message)
     else:
@@ -257,17 +261,17 @@ def open_reference(parent, title, filename):
         root.addWidget(area, 1)
         bar = QHBoxLayout()
         bar.setSpacing(5)
-        minus, plus = QPushButton("-"), QPushButton("+")
+        minus, plus = QPushButton(tr("-")), QPushButton(tr("+"))
         slider = QSlider(Qt.Orientation.Horizontal)
         slider.setRange(0, 600)
-        slider.setAccessibleName("Guide zoom")
+        slider.setAccessibleName(tr("Guide zoom"))
         slider.setMinimumWidth(64)
         slider.valueChanged.connect(lambda v: area.set_zoom(MAX_ZOOM ** (v / 600)))
         ratio = QLabel()
         ratio.setMinimumWidth(42)
         ratio.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        actual = QPushButton("100%")
-        fit = QPushButton("Fit")
+        actual = QPushButton(tr("100%"))
+        fit = QPushButton(tr("Fit"))
         fit.setCheckable(True)
         fit.setStyleSheet("QPushButton:checked {background:#78314c; border-color:#ff8aa4;}")
         for button, tip, action, keys in (
@@ -276,8 +280,8 @@ def open_reference(parent, title, filename):
             (actual, "Actual size", lambda: area.set_zoom(100), ["Ctrl+1"]),
             (fit, "Fit automatically as you resize", area.fit_window, ["Ctrl+0"]),
         ):
-            button.setAccessibleName(tip)
-            button.setToolTip(tip + " (" + keys[0] + ")")
+            button.setAccessibleName(tr(tip))
+            button.setToolTip(tr(tip + " (" + keys[0] + ")"))
             button.setAutoDefault(False)
             button.setStyleSheet(button.styleSheet() + "QPushButton {padding:5px 8px;}")
             button.clicked.connect(action)
@@ -288,7 +292,7 @@ def open_reference(parent, title, filename):
         def update_zoom(percent):
             with QSignalBlocker(slider):
                 slider.setValue(round(600 * log(max(1, percent), MAX_ZOOM)))
-            ratio.setText(f"{percent}%")
+            ratio.setText(tr(f"{percent}%"))
             fit.setChecked(area.fit)
             minus.setEnabled(percent > MIN_ZOOM)
             plus.setEnabled(percent < MAX_ZOOM)
@@ -299,10 +303,10 @@ def open_reference(parent, title, filename):
             bar.addWidget(control, int(control is slider))
         root.addLayout(bar)
     buttons.addStretch()
-    more = QPushButton("More guides")
+    more = QPushButton(tr("More guides"))
     more.clicked.connect(lambda: open_reference_menu(parent))
     buttons.addWidget(more)
-    back = QPushButton("Close")
+    back = QPushButton(tr("Close"))
     back.clicked.connect(dlg.accept)
     root.addLayout(buttons)
     if not image.isNull():
@@ -341,22 +345,22 @@ def open_reference_menu(parent, *, owner=None):
         return existing
     dlg = QDialog(target_owner)
     dlg.setObjectName("srbReference")
-    dlg.setWindowTitle("DroidOps | SRB Path/Fusion")
+    dlg.setWindowTitle(tr("DroidOps | SRB Path/Fusion"))
     dlg.setStyleSheet(STYLE)
     dlg.setMinimumWidth(520)
     root = QVBoxLayout(dlg)
     root.setContentsMargins(18, 16, 18, 16)
     root.setSpacing(10)
-    heading = QLabel("SRB Path/Fusion")
+    heading = QLabel(tr("SRB Path/Fusion"))
     heading.setObjectName("referenceTitle")
     root.addWidget(heading)
-    description = QLabel("Select any number of guides. Each opens in its own window.")
+    description = QLabel(tr("Select any number of guides. Each opens in its own window."))
     description.setWordWrap(True)
     root.addWidget(description)
     grid = QGridLayout()
     grid.setSpacing(8)
     for index, (title, filename) in enumerate(REFERENCES):
-        button = QPushButton(title)
+        button = QPushButton(tr(title))
         button.setCursor(Qt.CursorShape.PointingHandCursor)
         button.clicked.connect(
             lambda checked=False, t=title, f=filename: open_reference(parent, t, f)
@@ -366,7 +370,7 @@ def open_reference_menu(parent, *, owner=None):
         else:
             grid.addWidget(button, 3, 0, 1, 2)
     root.addLayout(grid)
-    close = QPushButton("Close")
+    close = QPushButton(tr("Close"))
     close.clicked.connect(dlg.accept)
     root.addWidget(close, 0, Qt.AlignmentFlag.AlignRight)
     _show(parent, "menu", dlg)

@@ -2,6 +2,7 @@ Unicode true
 !include "MUI2.nsh"
 !include "x64.nsh"
 !include "WinVer.nsh"
+!include "DroidOps-Languages.nsh"
 
 !ifndef VERSION
   !define VERSION "1.0.54"
@@ -32,15 +33,16 @@ VIAddVersionKey "LegalCopyright" "Copyright 2026 Danksy"
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
-!insertmacro MUI_LANGUAGE "English"
+!insertmacro DROIDOPS_INSTALL_LANGUAGES
 
 Function .onInit
+  !insertmacro MUI_LANGDLL_DISPLAY
   ${IfNot} ${RunningX64}
-    MessageBox MB_ICONSTOP "DroidOps requires 64-bit Windows 10 or Windows 11."
+    MessageBox MB_ICONSTOP "$(DroidOpsWindows)"
     Abort
   ${EndIf}
   ${IfNot} ${AtLeastWin10}
-    MessageBox MB_ICONSTOP "DroidOps requires Windows 10 or later."
+    MessageBox MB_ICONSTOP "$(DroidOpsWindows)"
     Abort
   ${EndIf}
   SetRegView 64
@@ -50,6 +52,7 @@ Section "Danksy DroidOps"
   SetShellVarContext all
   SetOutPath "$INSTDIR"
   File /r "${PAYLOAD}/*"
+  !insertmacro DROIDOPS_WRITE_LANGUAGE
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   WriteRegStr HKLM "Software\Danksy\DroidOps" "InstallDir" "$INSTDIR"
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\DanksyDroidOps" "DisplayName" "Danksy DroidOps"
@@ -80,6 +83,7 @@ Section "Uninstall"
   SetRegView 64
   SetShellVarContext all
   !include "${UNINSTALL_LIST}"
+  Delete "$INSTDIR\installed-language.txt"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
   Delete "$DESKTOP\Danksy DroidOps.lnk"

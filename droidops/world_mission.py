@@ -105,8 +105,54 @@ class MissionGate:
         return False
 
 
-def monitor(stop, publish):
+def select_mission_window(window, bounds_of, find_window, foreground):
+    """Prefer the identified gameplay client, never require it to have focus."""
+    if foreground and foreground != window:
+        foreground_bounds = bounds_of(foreground)
+        if foreground_bounds:
+            return foreground, foreground_bounds
+    bounds = bounds_of(window)
+    if bounds:
+        return window, bounds
+    window = find_window(bounds_of)
+    return window, bounds_of(window)
+
+
+def visible_clock(screen, window, region, visibility, api):
+    """Read only visible game pixels; retry dimmed HUD colours without guessing."""
+    import cv2
     import numpy as np
+    from mss.exception import ScreenShotError
+
+    try:
+        frame = np.asarray(screen.grab(region))
+    except (ScreenShotError, OSError, ValueError):
+        # Alt-Tab, changing display mode, or a temporary screen capture failure
+        # must not terminate the entire monitoring worker.
+        return None, None, "Capture temporarily unavailable; retrying"
+    status = "Looking for the green mission timer"
+    for gain in (1.0, 1.5):
+        image = frame if gain == 1.0 else cv2.convertScaleAbs(frame, alpha=gain)
+        for (x, y, h), row in candidates(image):
+            x += region[0]
+            y += region[1]
+            # Inspect the timer itself, not the currently active app or the rest
+            # of the game's window. Other-monitor focus does not block this.
+            if any(
+                visibility.window_at_centre((px, py, px + 1, py + 1)) != window
+                for px in (x + h // 2, x + 3 * h // 2, x + 2 * h, x + 5 * h // 2)
+                for py in (y + h // 3, y + 2 * h // 3)
+            ):
+                status = "Mission timer covered"
+                continue
+            result = read_clock(row, api)
+            if result is not None:
+                return result, (x, y, h), status
+            status = "Mission digits unclear"
+    return None, None, status
+
+
+def monitor(stop, publish):
     from mss import MSS
     from tesserocr import PSM, PyTessBaseAPI
     from .resources import asset_path
@@ -129,16 +175,16 @@ def monitor(stop, publish):
         PyTessBaseAPI(path=str(asset_path("tessdata")), psm=PSM.SINGLE_LINE) as api,
     ):
         while not stop.is_set():
-            bounds = bounds_of(window)
-            if not bounds:
-                window = find_game_window(bounds_of)
-                bounds = bounds_of(window)
+            prior_window = window
+            window, bounds = select_mission_window(
+                window, bounds_of, find_game_window, vis.user32.GetForegroundWindow()
+            )
+            if window != prior_window:
                 cached = None
             result = None
             stamp = time.monotonic()
             status = "Fortnite not visible"
             if bounds:
-                status = "Looking for the green mission timer"
                 left, top, right, bottom = bounds
                 region = (
                     cached
@@ -147,18 +193,17 @@ def monitor(stop, publish):
                     and top <= cached[1] < cached[3] <= bottom
                     else bounds
                 )
-                frame = np.asarray(screen.grab(region))
-                for (x, y, h), row in candidates(frame):
-                    x += region[0]
-                    y += region[1]
-                    if any(
-                        vis.window_at_centre((px, y + h // 2, px + 1, y + h // 2)) != window
-                        for px in (x + h // 2, x + 3 * h // 2, x + 2 * h, x + 5 * h // 2)
-                    ):
-                        status = "Mission timer covered"
-                        continue
-                    result = read_clock(row, api)
-                    if result is not None:
+                # Recover promptly if the clock moves. Capture time is refreshed
+                # for the second scan, so stale frames cannot trigger an alert.
+                for area in (region,) if region == bounds else (region, bounds):
+                    if stop.is_set():
+                        break
+                    stamp = time.monotonic()
+                    result, position, status = visible_clock(screen, window, area, vis, api)
+                    if status.startswith("Capture temporarily"):
+                        break
+                    if position is not None:
+                        x, y, h = position
                         cached = (
                             max(left, x - h // 2),
                             max(top, y - h // 2),
@@ -166,10 +211,8 @@ def monitor(stop, publish):
                             min(bottom, y + 2 * h),
                         )
                         break
-                    status = "Mission digits unclear"
                 if result is None:
                     cached = None
-                del frame
             if not stop.is_set():
                 publish(result, stamp, status)
             stop.wait(0.45 if cached else 0.85)

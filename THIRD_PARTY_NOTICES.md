@@ -39,3 +39,5 @@ No third-party copyright or attribution notices are transferred to Danksy.
 ## Offline Windows distribution
 
 The offline installer includes CPython 3.14.10 with its PSF licence, Windows dependency wheels with their original dist-info notices, and the unmodified ViGEmBus installer. The executable entry point uses pip's bundled distlib Windows launcher; its licence remains in the supplied Python runtime. NSIS installer notices are supplied in third_party/NSIS-COPYRIGHT.txt. The application's MIT licence does not replace these third-party terms.
+
+The optional localized alert WAV recordings use licensed Piper Voices models at build time; detailed voice and dataset credits are in `droidops/assets/voices/ATTRIBUTION.txt`. No Piper model or engine is bundled.

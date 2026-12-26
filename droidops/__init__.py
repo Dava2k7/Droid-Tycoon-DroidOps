@@ -1,3 +1,3 @@
 """Danksy DroidOps."""
 
-__version__ = "1.0.70"
+__version__ = "1.0.71"

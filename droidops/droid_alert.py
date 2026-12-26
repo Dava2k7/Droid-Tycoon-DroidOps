@@ -1,5 +1,7 @@
 """Read visible Fortnite droid cards and announce selected rarity pairs."""
 
+from .ui_text import tr, fit_dialog_height
+
 from collections import deque
 import ctypes
 from ctypes import wintypes
@@ -23,6 +25,8 @@ from mss import MSS
 from mss.exception import ScreenShotError
 from .session_alert_history import SessionAlertHistory
 from .resources import asset_path
+from .locale import current_language, set_language
+from .localized_watch import local_matches, tess_language, word_spans
 from .checkbox_style import alert_checkbox_style
 from . import __version__
 from .scan_limits import configure_native_threads, scanner_over_budget, validate_capture_region
@@ -487,13 +491,16 @@ def read_words(ocr, image, origin, *, outlined=False, single_row=False, native_s
                 x + (right - border) * x_scale,
                 y + (bottom - border) * y_scale,
             )
-            for part in re.finditer(r"[a-z]+", raw.casefold()):
+            language = current_language()
+            folded, parts = word_spans(raw, language)
+            denominator = len(raw) if language == "en" else len(folded)
+            for part in parts:
                 token = part.group()
                 width = bounds[2] - bounds[0]
                 token_box = (
-                    bounds[0] + width * part.start() / len(raw),
+                    bounds[0] + width * part.start() / denominator,
                     bounds[1],
-                    bounds[0] + width * part.end() / len(raw),
+                    bounds[0] + width * part.end() / denominator,
                     bounds[3],
                 )
                 joined = JOINED_DROID_LABEL.fullmatch(token)
@@ -511,7 +518,12 @@ def read_words(ocr, image, origin, *, outlined=False, single_row=False, native_s
                     )
                     words.append(Word(joined.group(2), marker_box))
                 else:
-                    repaired, approximate = cautious_label_repair(token)
+                    # Localized labels use their original accent-sensitive
+                    # spelling. Do not morph an unrelated translated word into
+                    # an English rarity using the fuzzy English repairer.
+                    repaired, approximate = (
+                        cautious_label_repair(token) if language == "en" else (token, False)
+                    )
                     words.append(Word(repaired, token_box, approximate))
                 joined_rarity = JOINED_RARITY_LABEL.search(token)
                 if joined_rarity:
@@ -1010,6 +1022,7 @@ def recognise(
     ocr.SetPageSegMode(PSM.SPARSE_TEXT)
     gray = ImageOps.autocontrast(ImageOps.grayscale(image))
     primary = read_words(ocr, gray, origin)
+    local = local_matches(primary, Word, DroidMatch)
     matches = matching_droids(primary)
     if not matches:
         # Grayscale/upsampling can erase coloured glyphs on blue scenery.
@@ -1017,6 +1030,7 @@ def recognise(
         # more specialised masks, keeping exact-word/context checks intact.
         ocr.SetPageSegMode(PSM.SINGLE_BLOCK)
         colour_words = read_words(ocr, image, origin, native_scale=True)
+        local.extend(local_matches(colour_words, Word, DroidMatch))
         primary.extend(colour_words)
         matches = matching_droids(primary)
 
@@ -1068,6 +1082,7 @@ def recognise(
     row_evidence = primary.copy()
     for mask in masks:
         alternate = read_words(ocr, mask, origin, outlined=True)
+        local.extend(local_matches(alternate, Word, DroidMatch))
         row_evidence.extend(alternate)
         # The two passes can recover different halves of one label pair.
         recovered = [
@@ -1113,6 +1128,11 @@ def recognise(
             # No context was readable, but both exact droid + rarity tokens
             # were. Require independent verification on another captured frame.
             uncertain.append(match)
+    # Exact localized phrases are alert-only and need two distinct frames.
+    # Never add them to fast results or visual template training.
+    for candidate in local:
+        if not any(duplicate_notification(old, candidate) for old in wanted + uncertain):
+            uncertain.append(candidate)
     if recent_reads is not None and recent_reads:
         recent_reads[-1] = (captured_at, image, row_evidence)
     wanted.sort(key=lambda match: (match.box[1], match.box[0]))
@@ -1515,11 +1535,12 @@ class _StandaloneDroidScanner:
 
 
 def scan_in_separate_process(
-    region, stop_event, event_queue, save_evidence=True, secondary_ocr=False
+    region, stop_event, event_queue, save_evidence=True, secondary_ocr=False, language="en"
 ):
     """Windows spawn target. No Qt application or UI event loop is created."""
     try:
         configure_native_threads()
+        set_language(language)  # Windows spawn starts with a fresh interpreter.
         worker = _StandaloneDroidScanner(event_queue, save_evidence, secondary_ocr)
         DroidAlert.watch(worker, region, stop_event)
     except BaseException as exc:
@@ -1616,7 +1637,7 @@ class DroidAlert(QObject):
         if QSystemTrayIcon.isSystemTrayAvailable():
             try:
                 self.tray = QSystemTrayIcon(QIcon(str(self.resource("app.ico"))), parent)
-                self.tray.setToolTip("Droid Tycoon — Watch Droid")
+                self.tray.setToolTip(tr("Droid Tycoon — Watch Droid"))
                 self.tray.show()
             except Exception as exc:
                 watch_logger().warning("tray_notification_unavailable error=%s", exc)
@@ -1766,14 +1787,16 @@ class DroidAlert(QObject):
         dialog = QDialog(parent if parent is not None else self.parent())
         dialog.setObjectName("rareDroidAlarm")
         dialog.setStyleSheet("QDialog#rareDroidAlarm { background: #18151a; color: #f5f0f1; }")
-        dialog.setWindowTitle("Watch Droid — Session Alert History")
+        dialog.setWindowTitle(tr("Watch Droid — Session Alert History"))
         dialog.setMinimumSize(560, 360)
         dialog.resize(660, 445)
         layout = QVBoxLayout(dialog)
         explanation = QLabel(
-            "Alerts detected since this programme was opened. "
-            "History is held in memory and cleared when the programme exits. "
-            "Test alerts do not add entries."
+            tr(
+                "Alerts detected since this programme was opened. "
+                "History is held in memory and cleared when the programme exits. "
+                "Test alerts do not add entries."
+            )
         )
         explanation.setWordWrap(True)
         layout.addWidget(explanation)
@@ -1788,7 +1811,7 @@ class DroidAlert(QObject):
             "border: none; border-right: 1px solid #654052; padding: 5px 8px; font-weight: 700; }"
             "QTableCornerButton::section { background: #301b26; border: 1px solid #654052; }"
         )
-        table.setHorizontalHeaderLabels(["Local time", "Droid / rarity", "Detection"])
+        table.setHorizontalHeaderLabels([tr("Local time"), tr("Droid / rarity"), tr("Detection")])
         table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         table.setAlternatingRowColors(True)
@@ -1798,8 +1821,8 @@ class DroidAlert(QObject):
         table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
         layout.addWidget(table)
         buttons = QHBoxLayout()
-        clear = QPushButton("Clear Session History")
-        close = QPushButton("Close")
+        clear = QPushButton(tr("Clear Session History"))
+        close = QPushButton(tr("Close"))
         buttons.addWidget(clear)
         buttons.addStretch()
         buttons.addWidget(close)
@@ -1807,11 +1830,11 @@ class DroidAlert(QObject):
 
         def refresh(_total=None):
             events = self.session_history.entries()
-            count.setText(f"{len(events)} alert{'s' if len(events) != 1 else ''} this session")
+            count.setText(tr(f"{len(events)} alert{'s' if len(events) != 1 else ''} this session"))
             table.setRowCount(len(events))
             for row, entry in enumerate(reversed(events)):
                 for col, value in enumerate((entry.timestamp, entry.droid, entry.classification)):
-                    table.setItem(row, col, QTableWidgetItem(value))
+                    table.setItem(row, col, QTableWidgetItem(tr(value)))
             clear.setEnabled(bool(events))
 
         clear.clicked.connect(self.clear_history)
@@ -1873,14 +1896,14 @@ class DroidAlert(QObject):
             if self.error_dialog is not None:
                 self.error_dialog.close()
             message = QMessageBox(self.parent())
-            message.setWindowTitle("Droid Watch stopped")
+            message.setWindowTitle(tr("Droid Watch stopped"))
             message.setIcon(QMessageBox.Icon.Warning)
-            message.setText("Droid Watch could not continue.")
-            message.setInformativeText(str(error))
+            message.setText(tr("Droid Watch could not continue."))
+            message.setInformativeText(tr(str(error)))
             message.setStandardButtons(QMessageBox.StandardButton.Ok)
             details = f"Danksy DroidOps {__version__}\nDroid Watch error: {error}"
             message.setDetailedText(details)
-            copy = message.addButton("Copy error", QMessageBox.ButtonRole.ActionRole)
+            copy = message.addButton(tr("Copy error"), QMessageBox.ButtonRole.ActionRole)
             copy.clicked.connect(lambda: QApplication.clipboard().setText(details))
             message.setWindowModality(Qt.WindowModality.NonModal)
             self.error_dialog = message
@@ -1983,6 +2006,7 @@ class DroidAlert(QObject):
                 self.process_events,
                 self.settings.value("droidAlert/save_evidence", False, type=bool),
                 self.settings.value("droidAlert/secondary_ocr", False, type=bool),
+                current_language(),
             ),
             name="DroidAlarmOCR",
             daemon=True,
@@ -2289,13 +2313,22 @@ class DroidAlert(QObject):
             tracker = DroidTracker()
             uncertain_confirmation = UncertainMatchConfirmation()
             visual_confirmation = UncertainMatchConfirmation()
-            secondary = RapidFallback(log, enabled=getattr(self, "secondary_ocr", False))
+            # The optional RapidOCR model uses different character support;
+            # the primary Tesseract model is authoritative for local languages.
+            secondary = RapidFallback(
+                log, enabled=current_language() == "en" and getattr(self, "secondary_ocr", False)
+            )
             vision = VisualLabelBank(logger=log)
             evidence = EvidenceWriter(enabled=getattr(self, "save_evidence", True), logger=log)
             last_vision_at = 0.0
+            tessdata = self.resource("tessdata")
+            language_models = tess_language(tessdata)
+            log.info("watch_ocr_locale=%s models=%s", current_language(), language_models)
+            if current_language() != "en" and language_models == "eng":
+                log.warning("watch_ocr_locale_model_missing using_english")
             with PyTessBaseAPI(
-                path=str(self.resource("tessdata")),
-                lang="eng",
+                path=str(tessdata),
+                lang=language_models,
                 oem=OEM.LSTM_ONLY,
                 psm=PSM.SPARSE_TEXT,
             ) as ocr:
@@ -2514,31 +2547,51 @@ class DroidAlert(QObject):
             "QDialog#rareDroidAlarm QScrollArea { border: 1px solid #4a3c49; }"
             + alert_checkbox_style()
         )
-        dialog.setWindowTitle("Rare Droid Alarm")
+        dialog.setWindowTitle(tr("Rare Droid Alarm"))
         dialog.setMinimumWidth(680)
-        dialog.setMinimumHeight(680)
+        dialog.setMinimumHeight(760 if current_language() != "en" else 680)
         layout = QVBoxLayout(dialog)
         instructions = QLabel(
-            "Choose the droid notification and side-by-side rarity area once. "
-            "The saved crop follows Fortnite when its window moves or resizes. "
-            "Droids confirmed within two seconds are announced together, counting matching droids. "
-            "The announcement, 4-second chime, announcement and final 4-second chime then play once. "
-            "Keep Fortnite visible on its monitor; you may freely use applications on your other screen. "
-            "Minimising Fortnite or covering the notification pauses screen-based detection."
+            tr(
+                "Choose the droid notification and side-by-side rarity area once. "
+                "The saved crop follows Fortnite when its window moves or resizes. "
+                "Droids confirmed within two seconds are announced together, counting matching droids. "
+                "The announcement, 4-second chime, announcement and final 4-second chime then play once. "
+                "Keep Fortnite visible on its monitor; you may freely use applications on your other screen. "
+                "Minimising Fortnite or covering the notification pauses screen-based detection."
+            )
         )
         instructions.setWordWrap(True)
+        if current_language() != "en":
+            instructions.ensurePolished()
+            instructions.setMinimumHeight(instructions.heightForWidth(656) + 4)
         layout.addWidget(instructions)
-        filters = QGroupBox("Alert for")
+        if current_language() != "en":
+            caveat = QLabel(
+                tr(
+                    "Localized OCR is experimental. Some HUD checks (Rebirth, credits, lobby and Playtime Reward) are validated only in English."
+                )
+            )
+            caveat.setWordWrap(True)
+            caveat.ensurePolished()
+            caveat.setMinimumHeight(caveat.heightForWidth(656) + 4)
+            layout.addWidget(caveat)
+        filters = QGroupBox(tr("Alert for"))
         filter_layout = QVBoxLayout(filters)
         filter_layout.setSizeConstraint(QLayout.SizeConstraint.SetMinimumSize)
         filter_help = QLabel(
-            "Tick each exact combination you want. Alerts require a recognised variant and rarity. Stella is recognised as Stellar. Default/Gold require a visible game notification."
+            tr(
+                "Tick each exact combination you want. Alerts require a recognised variant and rarity. Stella is recognised as Stellar. Default/Gold require a visible game notification."
+            )
         )
         filter_help.setWordWrap(True)
+        if current_language() != "en":
+            filter_help.ensurePolished()
+            filter_help.setMinimumHeight(filter_help.heightForWidth(630) + 3)
         filter_layout.addWidget(filter_help)
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
-        scroll.setMinimumHeight(265)
+        scroll.setMinimumHeight(235 if current_language() != "en" else 265)
         scroll.setMaximumHeight(340)
         matrix = QWidget()
         matrix.setObjectName("droidRarityMatrix")
@@ -2549,30 +2602,34 @@ class DroidAlert(QObject):
         layout.addWidget(filters)
         status = QLabel()
         status.setWordWrap(True)
+        if current_language() != "en":
+            status.setMinimumHeight(50)
         layout.addWidget(status)
-        area = QPushButton("SET NOTIFICATION WINDOW")
+        area = QPushButton(tr("SET NOTIFICATION WINDOW"))
         toggle = QPushButton()
-        test = QPushButton("Test Alert")
-        history = QPushButton("ALERT HISTORY")
-        close = QPushButton("Close")
+        test = QPushButton(tr("Test Alert"))
+        history = QPushButton(tr("ALERT HISTORY"))
+        close = QPushButton(tr("Close"))
         buttons = QHBoxLayout()
         for button in (area, toggle, test, close):
             buttons.addWidget(button)
         layout.addLayout(buttons)
-        history.setToolTip("View alerts detected during this launch; none are restored next time")
+        history.setToolTip(
+            tr("View alerts detected during this launch; none are restored next time")
+        )
         group_buttons = QHBoxLayout()
         group_buttons.addWidget(history)
         layout.addLayout(group_buttons)
-        auto_watch = QCheckBox("Automatically start Watch Droid when this programme opens")
+        auto_watch = QCheckBox(tr("Automatically start Watch Droid when this programme opens"))
         auto_watch.setChecked(self.auto_start_enabled)
         auto_watch.setToolTip(
-            "Uses the saved position; monitoring pauses while Fortnite is hidden."
+            tr("Uses the saved position; monitoring pauses while Fortnite is hidden.")
         )
         auto_watch.toggled.connect(
             lambda enabled: self.settings.setValue("droidAlert/auto_start", enabled)
         )
         layout.addWidget(auto_watch)
-        blocked_voice = QCheckBox("Voice warning when the notification area is not visible")
+        blocked_voice = QCheckBox(tr("Voice warning when the notification area is not visible"))
         blocked_voice.setChecked(self.settings.value("droidAlert/blocked_voice", True, type=bool))
 
         def set_blocked_voice(enabled):
@@ -2585,25 +2642,35 @@ class DroidAlert(QObject):
 
         blocked_voice.toggled.connect(set_blocked_voice)
         layout.addWidget(blocked_voice)
-        evidence_toggle = QCheckBox("Keep local screenshots of detected notifications")
+        evidence_toggle = QCheckBox(tr("Keep local screenshots of detected notifications"))
         evidence_toggle.setChecked(
             self.settings.value("droidAlert/save_evidence", False, type=bool)
         )
         evidence_toggle.setToolTip(
-            "Stores up to 180 notification-area screenshots under %%LOCALAPPDATA%%; never uploads them."
+            tr(
+                "Stores up to 180 notification-area screenshots under %%LOCALAPPDATA%%; never uploads them."
+            )
         )
         evidence_toggle.toggled.connect(
             lambda enabled: self.settings.setValue("droidAlert/save_evidence", enabled)
         )
         layout.addWidget(evidence_toggle)
-        secondary_toggle = QCheckBox("Use additional OCR (experimental; more memory)")
+        secondary_toggle = QCheckBox(tr("Use additional OCR (experimental; more memory)"))
         secondary_toggle.setChecked(
             self.settings.value("droidAlert/secondary_ocr", False, type=bool)
         )
         secondary_toggle.setToolTip(
-            "Off by default while compatibility checks continue. May improve difficult text, "
-            "but its third-party runtime may contact Microsoft. Restart Droid Watch after changing."
+            tr(
+                "Off by default while compatibility checks continue. May improve difficult text, "
+                "but its third-party runtime may contact Microsoft. Restart Droid Watch after changing."
+            )
         )
+        if current_language() != "en":
+            secondary_toggle.setChecked(False)
+            secondary_toggle.setEnabled(False)
+            secondary_toggle.setToolTip(
+                tr("Additional OCR is currently only available in English.")
+            )
         secondary_toggle.toggled.connect(
             lambda enabled: self.settings.setValue("droidAlert/secondary_ocr", enabled)
         )
@@ -2624,13 +2691,27 @@ class DroidAlert(QObject):
             )
             if capture_pending:
                 status.setText(
-                    "Switch to Fortnite now. Capturing the watch-area preview in four seconds…"
+                    tr("Switch to Fortnite now. Capturing the watch-area preview in four seconds…")
                 )
             else:
                 selection = "" if self.enabled_pairs else "\nTick at least one droid combination."
-                status.setText(f"{saved}\n{self.state}{details}{selection}")
+                status.setText(tr(f"{saved}\n{self.state}{details}{selection}"))
+            # Preserve every diagnostic/status line without overlapping the rarity
+            # matrix. Enforce the measured wrap height before repaint.
+            if current_language() != "en":
+                status.ensurePolished()
+                status.setMinimumHeight(
+                    max(
+                        34,
+                        status.heightForWidth(
+                            max(500, status.width() if status.width() > 500 else 656)
+                        )
+                        + 4,
+                    )
+                )
+                layout.activate()
             area.setEnabled(not self.active and not capture_pending)
-            toggle.setText("Stop Watching" if self.active else "Start Watching")
+            toggle.setText(tr("Stop Watching" if self.active else "Start Watching"))
             toggle.setEnabled(
                 self.active
                 or bool(self.saved_target() and self.enabled_pairs and not capture_pending)
@@ -2642,18 +2723,18 @@ class DroidAlert(QObject):
             refresh()
 
         for column, rarity in enumerate(RARITY_NAMES, 1):
-            heading = QLabel(rarity)
+            heading = QLabel(tr(rarity))
             heading.setAlignment(Qt.AlignmentFlag.AlignCenter)
             choices.addWidget(heading, 0, column)
             choices.setColumnStretch(column, 1)
         for row, variant in enumerate(VARIANT_NAMES, 1):
-            choices.addWidget(QLabel(variant), row, 0)
+            choices.addWidget(QLabel(tr(variant)), row, 0)
             for column, rarity in enumerate(RARITY_NAMES, 1):
                 pair = f"{variant} {rarity}"
                 check = QCheckBox()
                 check.setObjectName("rarityChoice")
-                check.setAccessibleName(pair)
-                check.setToolTip(pair)
+                check.setAccessibleName(tr(pair))
+                check.setToolTip(tr(pair))
                 check.setChecked(pair in self.enabled_pairs)
                 check.toggled.connect(lambda enabled, pair=pair: select_pair(pair, enabled))
                 choices.addWidget(check, row, column, alignment=Qt.AlignmentFlag.AlignCenter)
@@ -2689,7 +2770,7 @@ class DroidAlert(QObject):
                     if self.foreground_fortnite() != window:
                         raise RuntimeError("Fortnite lost focus during capture. Try again.")
                 except Exception as exc:
-                    QMessageBox.warning(dialog, "Watch area capture", str(exc))
+                    QMessageBox.warning(dialog, tr("Watch area capture"), tr(str(exc)))
                 else:
                     self.select_region(dialog, frame, left, top, bounds)
                 finally:
@@ -2707,11 +2788,11 @@ class DroidAlert(QObject):
                 else:
                     QMessageBox.information(
                         dialog,
-                        "Rare Droid Alarm",
-                        "The previous scan is finishing. Try again in a moment.",
+                        tr("Rare Droid Alarm"),
+                        tr("The previous scan is finishing. Try again in a moment."),
                     )
 
-        area.setToolTip("Switch to Fortnite within four seconds to capture the setup preview.")
+        area.setToolTip(tr("Switch to Fortnite within four seconds to capture the setup preview."))
         area.clicked.connect(choose)
         toggle.clicked.connect(toggle_watch)
         test.clicked.connect(self.test_alert)
@@ -2719,6 +2800,8 @@ class DroidAlert(QObject):
         close.clicked.connect(dialog.reject)
         self.state_changed.connect(refresh)
         refresh()
+        if current_language() != "en":
+            fit_dialog_height(dialog)
 
         def cleanup(*_):
             self.state_changed.disconnect(refresh)
@@ -2737,9 +2820,9 @@ class DroidAlert(QObject):
 
     def select_region(self, parent, frame, left, top, client_bounds):
         dialog = QDialog(parent)
-        dialog.setWindowTitle("Select the droid watch area")
+        dialog.setWindowTitle(tr("Select the droid watch area"))
         layout = QVBoxLayout(dialog)
-        layout.addWidget(QLabel("Drag around the droid labels and the rarities next to them."))
+        layout.addWidget(QLabel(tr("Drag around the droid labels and the rarities next to them.")))
         picture = QImage(
             frame.rgb, frame.width, frame.height, frame.width * 3, QImage.Format.Format_RGB888
         )
@@ -2752,7 +2835,7 @@ class DroidAlert(QObject):
         )
         preview = AreaPreview(pixmap)
         layout.addWidget(preview)
-        save = QPushButton("Save Watch Area")
+        save = QPushButton(tr("Save Watch Area"))
         save.setEnabled(False)
         layout.addWidget(save)
         selection = None

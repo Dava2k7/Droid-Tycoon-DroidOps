@@ -4,6 +4,9 @@ The original dashboard owns every action; this is only an alternate user-click
 surface. No game inputs, shortcuts or automation are initiated by visibility.
 """
 
+from .ui_text import tr
+from .locale import current_language
+
 import ctypes
 from ctypes import wintypes
 import os
@@ -465,12 +468,12 @@ class OverlayFocusHint(QWidget):
         super().__init__()
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.press = FittedStatusLabel("Press")
-        self.keys = FittedStatusLabel("F7 or Alt-Tab in/out")
+        self.press = FittedStatusLabel(tr("Press"))
+        self.keys = FittedStatusLabel(tr("F7 or Alt-Tab in/out"))
         for label in (self.press, self.keys):
             label.setParent(self)
             label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.setAccessibleName("Press F7 or Alt-Tab to use DroidOps Overlays")
+        self.setAccessibleName(tr("Press F7 or Alt-Tab to use DroidOps Overlays"))
         self.fit(100)
 
     def fit(self, scale):
@@ -496,9 +499,9 @@ class OverlayFocusHint(QWidget):
     def set_shortcut_available(self, available):
         # The normal reminder stays exactly as requested. If F7 is reserved
         # by something else, show the working fallback instead of lying.
-        text = "F7 or Alt-Tab in/out" if available else "Alt-Tab in/out"
+        text = tr("F7 or Alt-Tab in/out" if available else "Alt-Tab in/out")
         if self.keys.text() != text:
-            self.keys.setText(text)
+            self.keys.setText(tr(text))
 
 
 class OverlayStatusBox(QFrame):
@@ -513,8 +516,8 @@ class OverlayStatusBox(QFrame):
         self.base_height = 24 if stacked else 19
         self.state = None
         self.name = title
-        self.title = FittedStatusLabel(title, None if stacked else "WORLD MISSION TIMER")
-        self.value = FittedStatusLabel("OFF", "DELAYED" if stacked else "OFF")
+        self.title = FittedStatusLabel(tr(title), None if stacked else tr("WORLD MISSION TIMER"))
+        self.value = FittedStatusLabel(tr("OFF"), tr("DELAYED" if stacked else "OFF"))
         self.title.setAlignment(
             Qt.AlignmentFlag.AlignCenter
             if stacked
@@ -577,8 +580,8 @@ class OverlayStatusBox(QFrame):
         if state == self.state:
             return
         self.state = state
-        self.value.setText(state)
-        self.setAccessibleName(f"{self.name}: {state}")
+        self.value.setText(tr(state))
+        self.setAccessibleName(tr(f"{self.name}: {state}"))
 
 
 class GameButtonDock(QWidget):
@@ -591,7 +594,7 @@ class GameButtonDock(QWidget):
             | Qt.WindowType.FramelessWindowHint
             | Qt.WindowType.WindowStaysOnTopHint,
         )
-        self.setWindowTitle("DroidOps Overlays")
+        self.setWindowTitle(tr("DroidOps Overlays"))
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -621,11 +624,11 @@ class GameButtonDock(QWidget):
         for name, title in BUTTONS:
             if name not in sources:
                 continue
-            button = QPushButton(title)
+            button = QPushButton(tr(title))
             button.setFixedSize(142, 35)
             button.setStyleSheet(STYLE)
             button.setProperty("overlayActive", False)
-            button.setAccessibleName(title)
+            button.setAccessibleName(tr(title))
             button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             button.setCursor(Qt.CursorShape.PointingHandCursor)
             if name == "stop_btn":
@@ -682,7 +685,24 @@ class GameButtonDock(QWidget):
         )
         self.layout().invalidate()
         for button in self.buttons.values():
-            button.setStyleSheet(style)
+            selected_style = style
+            if current_language() != "en":
+                font = QFont("Segoe UI")
+                font.setBold(True)
+                initial_size = max(8, round(12 * f))
+                size = initial_size
+                max_width = max(70, round(142 * f)) - 2 * round(9 * f) - 6
+                font.setPixelSize(size)
+                while (
+                    QFontMetricsF(font, button).horizontalAdvance(button.text()) > max_width
+                    and size > 6
+                ):
+                    size -= 1
+                    font.setPixelSize(size)
+                selected_style = style.replace(
+                    f"{initial_size}px 'Segoe UI'", f"{size}px 'Segoe UI'"
+                )
+            button.setStyleSheet(selected_style)
             # Apply the local CSS before fixing dimensions; the main dashboard
             # has a global minimum height which otherwise wins at small scales.
             button.ensurePolished()
@@ -787,10 +807,14 @@ class GameButtonDock(QWidget):
                 Qt.CursorShape.PointingHandCursor if self.locked else Qt.CursorShape.SizeAllCursor
             )
             button.setToolTip(
-                tooltip if self.locked else "Drag to reposition. Lock in Overlays to use buttons."
+                tr(
+                    tooltip
+                    if self.locked
+                    else "Drag to reposition. Lock in Overlays to use buttons."
+                )
             )
             if name == "credit_btn":
-                button.setText("CREDIT TARGET")
+                button.setText(tr("CREDIT TARGET"))
 
     def _restore_position(self, bounds):
         # Do not fight the user's drag. Once released, their saved fractions
@@ -1163,7 +1187,7 @@ class GameButtonOverlay(QObject):
             callable(getattr(self.main, "stop_auto_scrap", None))
             and bool(getattr(self.main, "running", False))
             and count_label is not None
-            and count_label.text() == "PULSES SENT"
+            and count_label.text() == tr("PULSES SENT")
         )
 
     def _auto_scrap_stopping(self):
@@ -1189,7 +1213,7 @@ class GameButtonOverlay(QObject):
         if getattr(self.main, "running", False):
             count_label = getattr(self.main, "count_label", None)
             mode = count_label.text() if count_label is not None else ""
-            selected.add("cb23_btn" if mode == "CLAIM ATTEMPTS" else "start_btn")
+            selected.add("cb23_btn" if mode == tr("CLAIM ATTEMPTS") else "start_btn")
         if getattr(getattr(self.main, "credit_dialog", None), "target", None) is not None:
             selected.add("credit_btn")
         # Match the dashboard's independent live status indicators. A watcher
@@ -1384,7 +1408,7 @@ class OverlaySettings(QDialog):
     def __init__(self, parent, controller):
         super().__init__(parent)
         self.controller = controller
-        self.setWindowTitle("DroidOps | Overlays")
+        self.setWindowTitle(tr("DroidOps | Overlays"))
         self.setObjectName("dropSettings")
         self.setMinimumWidth(440)
         self.setStyleSheet(
@@ -1406,12 +1430,12 @@ class OverlaySettings(QDialog):
         root = QVBoxLayout(self)
         root.setContentsMargins(22, 20, 22, 20)
         root.setSpacing(13)
-        title = QLabel("Game button overlays")
+        title = QLabel(tr("Game button overlays"))
         title.setObjectName("overlayTitle")
         root.addWidget(title)
-        self.enabled = QCheckBox("Show buttons over Fortnite")
+        self.enabled = QCheckBox(tr("Show buttons over Fortnite"))
         root.addWidget(self.enabled)
-        self.locked = QCheckBox("Lock button position")
+        self.locked = QCheckBox(tr("Lock button position"))
         root.addWidget(self.locked)
         self.hint = QLabel()
         self.hint.setWordWrap(True)
@@ -1428,26 +1452,26 @@ class OverlaySettings(QDialog):
             slider = QSlider(Qt.Orientation.Horizontal)
             slider.setRange(minimum, maximum)
             slider.setSingleStep(1 if name == "scale" else 5)
-            slider.setAccessibleName(title)
+            slider.setAccessibleName(tr(title))
             value = QLabel()
             value.setMinimumWidth(62)
             value.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
             row.addWidget(slider, 1)
             row.addWidget(value)
-            form.addRow(title, row)
+            form.addRow(tr(title), row)
             slider.valueChanged.connect(
                 lambda result, n=name: controller.set_settings(**{n: result})
             )
             self.controls[name] = (slider, value)
         root.addLayout(form)
         row = QHBoxLayout()
-        reset = QPushButton("Reset layout")
+        reset = QPushButton(tr("Reset layout"))
         reset.clicked.connect(
             lambda: controller.set_settings(scale=100, horizontal=1000, vertical=500)
         )
         row.addWidget(reset)
         row.addStretch()
-        close = QPushButton("Close")
+        close = QPushButton(tr("Close"))
         close.clicked.connect(self.close)
         row.addWidget(close)
         root.addLayout(row)
@@ -1463,10 +1487,12 @@ class OverlaySettings(QDialog):
             value = getattr(c, name)
             with QSignalBlocker(slider):
                 slider.setValue(value)
-            label.setText(f"{value}%" if name == "scale" else f"{value / 10:.1f}%")
+            label.setText(tr(f"{value}%" if name == "scale" else f"{value / 10:.1f}%"))
             slider.setEnabled(name == "scale" or not c.locked)
         self.hint.setText(
-            "Locked: click buttons normally. Unlock to move them on the game or adjust their position."
-            if c.locked
-            else "Unlocked: drag any game button to move the entire group, or use the sliders. Lock to use the buttons again."
+            tr(
+                "Locked: click buttons normally. Unlock to move them on the game or adjust their position."
+                if c.locked
+                else "Unlocked: drag any game button to move the entire group, or use the sliders. Lock to use the buttons again."
+            )
         )

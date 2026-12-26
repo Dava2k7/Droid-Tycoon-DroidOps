@@ -1,5 +1,7 @@
 """Independent settings for the UTC overlay and the on-screen mission clock."""
 
+from .ui_text import tr
+
 from .alert_audio import audio
 from .rebirth import RebirthGate, monitor as watch_ready
 import threading
@@ -25,7 +27,7 @@ from .world_mission import MissionGate, monitor
 def panel(parent, title):
     dlg = QDialog(parent)
     dlg.setObjectName("dropSettings")
-    dlg.setWindowTitle("DroidOps | " + title)
+    dlg.setWindowTitle("DroidOps | " + tr(title))
     dlg.setStyleSheet(
         STYLE
         + """
@@ -45,7 +47,7 @@ def panel(parent, title):
     layout = QVBoxLayout(dlg)
     layout.setContentsMargins(22, 20, 22, 20)
     layout.setSpacing(13)
-    heading = QLabel(title)
+    heading = QLabel(tr(title))
     heading.setObjectName("dropTitle")
     layout.addWidget(heading)
     return dlg, layout
@@ -59,7 +61,7 @@ class TimerSwitch(QCheckBox):
         self.setObjectName("timerSwitch")
         self.setFixedSize(49, 26)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setAccessibleName(f"{title} enabled")
+        self.setAccessibleName(tr(f"{title} enabled"))
         self.toggled.connect(self.update)
 
     def hitButton(self, pos):
@@ -93,13 +95,13 @@ class TimerChoice(QPushButton):
         self.setObjectName("choice")
         self.setMinimumHeight(56)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setAccessibleName(f"{title} settings")
+        self.setAccessibleName(tr(f"{title} settings"))
         row = QHBoxLayout(self)
         row.setContentsMargins(14, 0, 16, 0)
         row.setSpacing(14)
-        self.title = QLabel(title, self)
+        self.title = QLabel(tr(title), self)
         self.title.setObjectName("choiceTitle")
-        self.detail = QLabel("", self)
+        self.detail = QLabel(tr(""), self)
         self.detail.setObjectName("choiceWarning" if warning else "choiceStatus")
         self.detail.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         for label in (self.title, self.detail):
@@ -115,9 +117,9 @@ class TimerChoice(QPushButton):
         # Reflect state without retriggering application actions.
         with QSignalBlocker(self.switch):
             self.switch.setChecked(bool(enabled))
-        self.detail.setText(detail)
-        self.switch.setToolTip("Turn off" if enabled else "Turn on")
-        self.setAccessibleDescription(detail)
+        self.detail.setText(tr(detail))
+        self.switch.setToolTip(tr("Turn off" if enabled else "Turn on"))
+        self.setAccessibleDescription(tr(detail))
 
 
 class TimerMenu(QObject):
@@ -163,17 +165,21 @@ class TimerMenu(QObject):
             active.append("MISSION")
         if self.rebirth:
             active.append("REBIRTH")
-        self.window.timer_status.setText(" + ".join(active) if active else "TIMERS/ALERTS OFF")
+        self.window.timer_status.setText(tr(" + ".join(active) if active else "TIMERS/ALERTS OFF"))
         self.window.timer_status.setToolTip(
-            "World Mission • "
-            + (self.last_text if self.enabled else "Off")
-            + "\nDroid Drop • "
-            + ("On" if self.drops.enabled else "Off")
+            tr(
+                "World Mission • "
+                + (self.last_text if self.enabled else "Off")
+                + "\nDroid Drop • "
+                + ("On" if self.drops.enabled else "Off")
+            )
         )
         self.window.timer_status.setToolTip(
-            self.window.timer_status.toolTip()
-            + "\nRebirth · "
-            + (self.ready_text if self.rebirth else "Off")
+            tr(
+                self.window.timer_status.toolTip()
+                + "\nRebirth · "
+                + (self.ready_text if self.rebirth else "Off")
+            )
         )
         if self.home:
             self.rebirth_button.set_state(self.rebirth)
@@ -190,7 +196,7 @@ class TimerMenu(QObject):
                 "ERROR": "Error",
             }.get(state, "")
             self.watch_button.set_state(self.window.droid_alert.active, detail)
-            self.watch_button.setToolTip(state)
+            self.watch_button.setToolTip(tr(state))
 
     def set_watch_enabled(self, enabled):
         watch = self.window.droid_alert
@@ -207,7 +213,9 @@ class TimerMenu(QObject):
             elif not watch.start_saved():
                 self.update_watch_status()
                 QMessageBox.information(
-                    self.home, "Droid Watch", "The scanner could not start. Try again in a moment."
+                    self.home,
+                    tr("Droid Watch"),
+                    tr("The scanner could not start. Try again in a moment."),
                 )
         self.update_watch_status()
 
@@ -278,7 +286,7 @@ class TimerMenu(QObject):
 
     def refresh(self):
         if self.clock is not None:
-            self.clock.setText(self.last_text)
+            self.clock.setText(tr(self.last_text))
         self.status()
 
     def play(self):
@@ -333,27 +341,33 @@ class TimerMenu(QObject):
 
             audio().enqueue("rebirth", "rebirth.wav", valid)
         if self.preview is not None:
-            self.preview.setText(status)
+            self.preview.setText(tr(status))
         self.status()
 
     def configure_ready(self, *, modeless=False):
         dlg, layout = panel(self.home, "Rebirth Alert")
-        self.preview = QLabel(self.ready_text)
+        self.preview = QLabel(tr(self.ready_text))
         self.preview.setObjectName("clock")
         self.preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self.preview)
-        enabled = QCheckBox("Alert me when my base is ready to rebirth")
+        enabled = QCheckBox(tr("Alert me when my base is ready to rebirth"))
         enabled.setChecked(self.rebirth)
         layout.addWidget(enabled)
         info = QLabel(
-            "Keep the green READY! text visible at the bottom centre of Fortnite. "
-            "You will hear one alert straight away and one more after a minute if it is still visible. "
-            "This preview checks the game even when alerts are off."
+            tr(
+                "Keep the green READY! text visible at the bottom centre of Fortnite. "
+                "You will hear one alert straight away and one more after a minute if it is still visible. "
+                "This preview checks the game even when alerts are off."
+            )
         )
         info.setWordWrap(True)
         layout.addWidget(info)
         actions = QHBoxLayout()
-        back, test, save = QPushButton("Back"), QPushButton("Test voice"), QPushButton("Save")
+        back, test, save = (
+            QPushButton(tr("Back")),
+            QPushButton(tr("Test voice")),
+            QPushButton(tr("Save")),
+        )
         back.clicked.connect(dlg.reject)
         test.clicked.connect(lambda: audio().enqueue("preview", "rebirth.wav"))
         save.clicked.connect(dlg.accept)
@@ -435,7 +449,7 @@ class TimerMenu(QObject):
         ):
             button.switch.toggled.connect(handler)
             layout.addWidget(button)
-        close = QPushButton("Close")
+        close = QPushButton(tr("Close"))
         close.clicked.connect(dlg.accept)
         layout.addWidget(close, 0, Qt.AlignmentFlag.AlignRight)
         self.status()
@@ -460,15 +474,15 @@ class TimerMenu(QObject):
 
     def configure_mission(self, *, modeless=False):
         dlg, layout = panel(self.home, "World Mission Timer")
-        self.clock = QLabel(self.last_text)
+        self.clock = QLabel(tr(self.last_text))
         self.clock.setObjectName("clock")
         self.clock.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self.clock)
-        enabled = QCheckBox("Speak once per mission countdown")
+        enabled = QCheckBox(tr("Speak once per mission countdown"))
         enabled.setChecked(self.enabled)
         layout.addWidget(enabled)
         row = QHBoxLayout()
-        row.addWidget(QLabel("Alert with"))
+        row.addWidget(QLabel(tr("Alert with")))
         minutes, seconds = QSpinBox(), QSpinBox()
         for spin, limit, unit, value in (
             (minutes, 99, "min", self.threshold // 60),
@@ -476,20 +490,26 @@ class TimerMenu(QObject):
         ):
             spin.setRange(0, limit)
             spin.setSuffix(" " + unit)
-            spin.setAccessibleName("Alert " + unit)
+            spin.setAccessibleName(tr("Alert " + unit))
             spin.setValue(value)
             row.addWidget(spin)
-        row.addWidget(QLabel("remaining"))
+        row.addWidget(QLabel(tr("remaining")))
         layout.addLayout(row)
         info = QLabel(
-            "Keep the green globe and countdown visible in Fortnite. "
-            "DroidOps checks the game window while this preview is open or the alert is on. "
-            "If the timer is already below your setting, the next confirmed tick triggers the alert."
+            tr(
+                "Keep the green globe and countdown visible in Fortnite. "
+                "DroidOps checks the game window while this preview is open or the alert is on. "
+                "If the timer is already below your setting, the next confirmed tick triggers the alert."
+            )
         )
         info.setWordWrap(True)
         layout.addWidget(info)
         actions = QHBoxLayout()
-        back, test, save = QPushButton("Back"), QPushButton("Test voice"), QPushButton("Save")
+        back, test, save = (
+            QPushButton(tr("Back")),
+            QPushButton(tr("Test voice")),
+            QPushButton(tr("Save")),
+        )
         back.clicked.connect(dlg.reject)
         test.clicked.connect(self.play)
         save.clicked.connect(dlg.accept)

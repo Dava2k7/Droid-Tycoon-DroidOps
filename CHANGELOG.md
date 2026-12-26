@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.71
+
+- Select English, Spanish, French, German, Brazilian Portuguese or Italian during installation.
+- Localised dashboard, settings, timers, overlays and bundled offline spoken alerts; original English recordings retained.
+- Experimental multilingual Droid Watch OCR with five additional offline language models. Live non-English game recognition remains unverified; Rebirth, credit, lobby and Playtime Reward HUD checks validated for English only. Reference guide images remain English.
+- Long translated labels and scrolling settings layouts accommodate smaller or high-DPI displays.
+
 ## 1.0.70
 
 - F7 or Alt-Tab switches between gameplay and interactive overlay controls; the overlay is click-through while the game has focus.

@@ -1,5 +1,7 @@
 """Interactive, non-activating countdown on the captured Fortnite client."""
 
+from .ui_text import tr
+
 import ctypes
 from ctypes import wintypes
 import os
@@ -83,7 +85,7 @@ class ShutdownOverlay(QWidget):
             | Qt.WindowType.WindowStaysOnTopHint
             | Qt.WindowType.WindowDoesNotAcceptFocus,
         )
-        self.setWindowTitle("DroidOps shutdown warning")
+        self.setWindowTitle(tr("DroidOps shutdown warning"))
         self.setObjectName("shutdownOverlay")
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         self.setStyleSheet("""
@@ -96,15 +98,15 @@ class ShutdownOverlay(QWidget):
         """)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(14, 12, 14, 12)
-        self.reason = QLabel("PC SHUTDOWN")
+        self.reason = QLabel(tr("PC SHUTDOWN"))
         self.reason.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self.reason)
         self.seconds = QLabel()
         self.seconds.setObjectName("shutdownSeconds")
         self.seconds.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self.seconds)
-        self.cancel_button = QPushButton("CANCEL SHUTDOWN")
-        self.cancel_button.setAccessibleName("Cancel shutdown")
+        self.cancel_button = QPushButton(tr("CANCEL SHUTDOWN"))
+        self.cancel_button.setAccessibleName(tr("Cancel shutdown"))
         self.cancel_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.cancel_button.clicked.connect(cancel)
         layout.addWidget(self.cancel_button)
@@ -112,8 +114,8 @@ class ShutdownOverlay(QWidget):
         self.adjustSize()
 
     def present(self, seconds, lobby, bounds, protected=()):
-        self.reason.setText("LOBBY MENU RECOGNISED" if lobby else "CREDIT TARGET REACHED")
-        self.seconds.setText(f"PC shutdown in {seconds}s")
+        self.reason.setText(tr("LOBBY MENU RECOGNISED" if lobby else "CREDIT TARGET REACHED"))
+        self.seconds.setText(tr(f"PC shutdown in {seconds}s"))
         if not bounds or bounds[2] - bounds[0] < 640 or bounds[3] - bounds[1] < 360:
             self.hide()
             return False

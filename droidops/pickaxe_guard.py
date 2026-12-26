@@ -22,6 +22,22 @@ def hotbar_region(bounds):
     return left + round(w * 0.60), top + round(h * 0.81), right, bottom
 
 
+def hotbar_probe_regions(bounds):
+    """Prefer the inset lower-right HUD; retain the wider crop for layouts."""
+    left, top, right, bottom = bounds
+    w, h = right - left, bottom - top
+    # Do not reject the hotbar merely because an unrelated window overlaps
+    # a far edge of the wider capture. Both crops must still be visible.
+    compact = (
+        left + round(w * 0.66),
+        top + round(h * 0.84),
+        right - max(2, round(w * 0.01)),
+        bottom - 2,
+    )
+    broad = hotbar_region(bounds)
+    return (compact, broad) if compact[2] > compact[0] and compact[3] > compact[1] else (broad,)
+
+
 @dataclass(frozen=True)
 class Layout:
     scale: float
@@ -75,16 +91,31 @@ def _proximity(frame, client_height):
     return np.exp(-((np.minimum(dist, 12.0) / 2.0) ** 2)).astype(np.float32)
 
 
-def _qualified(normal, enlarged, slot):
+def _qualified(normal, enlarged, slot, *, cached=False):
     values = normal.copy()
     values[slot] = enlarged[slot]
     # Require the whole grid, all six individual card outlines, and a unique
     # enlarged outline. An empty/cropped/covered HUD must never request input.
     margin = enlarged[slot] - normal[slot]
     competing = max(enlarged[i] - normal[i] for i in range(6) if i != slot)
-    if min(values) < 0.72 or sum(values) / 6 < 0.82 or margin < 0.35 or competing > 0.12:
-        return None
-    return float(sum(values) / 6)
+    mean = float(sum(values) / 6)
+    if min(values) >= 0.72 and mean >= 0.82 and margin >= 0.35 and competing <= 0.12:
+        return mean
+    # Once a complete, strongly verified lattice has been found, tolerate an
+    # interrupted outline on ONE unselected card (animation/contrast). Require
+    # a strong, unique selected card and five of six credible card outlines.
+    # Never use this relaxed path to discover a previously unseen hotbar.
+    if (
+        cached
+        and enlarged[slot] >= 0.80
+        and margin >= 0.35
+        and competing <= 0.10
+        and min(values) >= 0.35
+        and mean >= 0.76
+        and sum(float(v) >= 0.71 for v in values) >= 5
+    ):
+        return mean
+    return None
 
 
 def _sample_layout(proximity, layout):
@@ -105,15 +136,15 @@ def _sample_layout(proximity, layout):
 
 def _read_cached(proximity, layout):
     candidates = []
-    for dy in (-2, 0, 2):
-        for dx in (-2, 0, 2):
+    for dy in (-4, -2, 0, 2, 4):
+        for dx in (-4, -2, 0, 2, 4):
             candidate = Layout(layout.scale, layout.x + dx, layout.y + dy)
             values = _sample_layout(proximity, candidate)
             if values is None:
                 continue
             normal, enlarged = values
             for slot in range(6):
-                score = _qualified(normal, enlarged, slot)
+                score = _qualified(normal, enlarged, slot, cached=True)
                 if score is not None:
                     candidates.append(HotbarReading(slot, candidate, score))
     if not candidates:
@@ -133,7 +164,7 @@ def _find_layout(proximity):
     candidates = []
     # Multiple UI scales and aspect ratios. Do the expensive search only
     # before locking a visible geometry or after a genuine layout change.
-    for scale in np.arange(0.65, 1.36, 0.05):
+    for scale in np.arange(0.55, 1.56, 0.05):
         step = round(SLOT_STEP * scale)
         lo = round(46 * scale)
         hi = w - 5 * step - lo
@@ -196,7 +227,7 @@ class HotbarMatcher:
                 return result
         if now < self.next_search:
             return None
-        self.next_search = now + 2.0
+        self.next_search = now + 1.25
         result = _find_layout(proximity)
         if result is not None:
             self.layout = result.layout
@@ -209,6 +240,7 @@ class RecoveryLatch:
     def __init__(self):
         self.lock = threading.Lock()
         self.armed = False
+        self.startup_attempted = False
         self.slot = None
         self.count = 0
         self.seen = float("-inf")
@@ -231,6 +263,21 @@ class RecoveryLatch:
                 self.count += 1
                 if slot == 0 and self.count >= 2:
                     self.armed = True
+
+    def startup_action(self, now):
+        """Offer one fresh-evidence initial correction, including after startup."""
+        with self.lock:
+            if self.slot is None or not math.isfinite(self.seen) or now - self.seen > 0.55:
+                return "waiting"
+            if self.slot == 0 and self.count >= 2:
+                self.startup_attempted = True
+                return "ready"
+            if self.slot != 0 and self.count >= 3 and not self.startup_attempted:
+                self.startup_attempted = True
+                self.armed = False
+                self.count = 0
+                return "recover"
+            return "waiting"
 
     def consume(self, now):
         with self.lock:
@@ -265,6 +312,11 @@ class PickaxeGuard:
         except RuntimeError:
             pass
 
+    def startup_action(self, now):
+        if self.stopped.is_set():
+            return "waiting"
+        return self.latch.startup_action(now)
+
     def consume(self, now):
         return not self.stopped.is_set() and self.latch.consume(now)
 
@@ -287,25 +339,41 @@ class PickaxeGuard:
         from mss import MSS
         from .droid_alert import FortniteVisibility, client_area, find_game_window
 
-        matcher = HotbarMatcher()
         visibility = FortniteVisibility(self.identify)
         window = None
         last_bounds = None
+        matchers = {}
+        preferred = None
         with MSS() as screen:
             while not self.stopped.is_set():
                 if not window or not self.identify(window):
                     window = find_game_window(self.identify)
                 bounds = client_area(window) if window else None
                 if bounds != last_bounds:
-                    matcher = HotbarMatcher()
+                    matchers = (
+                        {r: HotbarMatcher() for r in hotbar_probe_regions(bounds)} if bounds else {}
+                    )
+                    preferred = None
                     self.latch.reset()
                     last_bounds = bounds
                 now = time.monotonic()
                 result = None
                 if bounds:
-                    region = hotbar_region(bounds)
-                    if visibility.area_clear(window, region):
+                    regions = list(matchers)
+                    if preferred in matchers:
+                        regions.remove(preferred)
+                        regions.insert(0, preferred)
+                    for region in regions:
+                        if self.stopped.is_set():
+                            break
+                        if not visibility.area_clear(window, region):
+                            continue
+                        # Fresh screenshot time, not the earlier visibility scan.
+                        now = time.monotonic()
                         frame = np.asarray(screen.grab(region))
-                        result = matcher.observe(frame, bounds[3] - bounds[1], now)
+                        result = matchers[region].observe(frame, bounds[3] - bounds[1], now)
+                        if result is not None:
+                            preferred = region
+                            break
                 self.latch.observe(result, now)
                 self.stopped.wait(0.38 if result is not None else 0.65)

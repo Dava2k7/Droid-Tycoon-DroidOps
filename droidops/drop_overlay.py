@@ -1,5 +1,7 @@
 """Optional top-level Windows overlay. Only window placement metadata is read."""
 
+from .ui_text import tr
+
 import ctypes
 from ctypes import wintypes
 from datetime import datetime, timezone
@@ -102,7 +104,7 @@ class DropStrip(QFrame):
         self.labels = {}
         for i, name in enumerate(DISPLAY_ORDER):
             if i:
-                separator = QLabel("|")
+                separator = QLabel(tr("|"))
                 separator.setStyleSheet("color: #827789; font: 16px 'Segoe UI';")
                 row.addWidget(separator)
             label = QLabel()
@@ -118,10 +120,10 @@ class DropStrip(QFrame):
         for name, label in self.labels.items():
             colour = COLORS[name]
             value = countdown_text(remaining_seconds(schedule[name], now, advance_seconds))
-            text = f'<span style="color:{colour}">{name.upper()}</span> <span style="color:#fff5fa">{value}</span>'
+            text = f'<span style="color:{colour}">{tr(name.upper())}</span> <span style="color:#fff5fa">{value}</span>'
             if label.text() != text:
-                label.setText(text)
-                label.setAccessibleName(f"{name.upper()} {value}")
+                label.setText(tr(text))
+                label.setAccessibleName(f"{tr(name.upper())} {value}")
 
 
 class GameOverlay(QWidget):
@@ -134,7 +136,7 @@ class GameOverlay(QWidget):
             | Qt.WindowType.WindowTransparentForInput
             | Qt.WindowType.WindowDoesNotAcceptFocus,
         )
-        self.setWindowTitle("DroidOps Drop Timers")
+        self.setWindowTitle(tr("DroidOps Drop Timers"))
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
@@ -242,7 +244,7 @@ class DropTimers:
         self.timer.start()
 
     def update_button(self):
-        self.button.setText("TIMERS/ALERTS")
+        self.button.setText(tr("TIMERS/ALERTS"))
 
     def game_window(self):
         user32 = ctypes.windll.user32
@@ -350,29 +352,29 @@ class DropTimers:
     def configure(self, *, modeless=False, parent=None):
         dialog = QDialog(parent if parent is not None else self.parent)
         dialog.setObjectName("dropSettings")
-        dialog.setWindowTitle("DroidOps | Droid Drop Timer")
+        dialog.setWindowTitle(tr("DroidOps | Droid Drop Timer"))
         dialog.setStyleSheet(STYLE)
         dialog.setMinimumWidth(535)
         layout = QVBoxLayout(dialog)
         layout.setContentsMargins(22, 20, 22, 20)
         layout.setSpacing(12)
-        title = QLabel("Droid Drop Timer")
+        title = QLabel(tr("Droid Drop Timer"))
         title.setObjectName("dropTitle")
         layout.addWidget(title)
         self.preview = DropStrip(dialog)
         self.preview_advance = self.advance_seconds
         layout.addWidget(self.preview)
-        header = QLabel("1 minute voice reminder")
+        header = QLabel(tr("1 minute voice reminder"))
         header.setStyleSheet("font: bold 14px 'Segoe UI';")
         layout.addWidget(header)
         reminder_row = QHBoxLayout()
         reminder_choices = {}
         for name in DISPLAY_ORDER:
-            box = QCheckBox(name)
+            box = QCheckBox(tr(name))
             box.setStyleSheet(f"QCheckBox {{ color: {COLORS[name]}; font-weight: bold; }}")
             box.setChecked(name in self.reminders)
-            box.setToolTip(f"Voice only: {name} drop in one minute")
-            box.setAccessibleName(f"{name} one minute voice reminder")
+            box.setToolTip(tr(f"Voice only: {name} drop in one minute"))
+            box.setAccessibleName(tr(f"{name} one minute voice reminder"))
             reminder_choices[name] = box
             reminder_row.addWidget(box, 1, Qt.AlignmentFlag.AlignHCenter)
         layout.addLayout(reminder_row)
@@ -380,10 +382,10 @@ class DropTimers:
         separator.setFrameShape(QFrame.Shape.HLine)
         separator.setStyleSheet("background: #302735; border: 0; max-height: 1px;")
         layout.addWidget(separator)
-        enabled = QCheckBox("Keep drop timer overlay visible (even outside Fortnite)")
+        enabled = QCheckBox(tr("Keep drop timer overlay visible (even outside Fortnite)"))
         enabled.setChecked(self.enabled)
         layout.addWidget(enabled)
-        info = QLabel("UTC minute marks each hour. Separate multiple marks with commas.")
+        info = QLabel(tr("UTC minute marks each hour. Separate multiple marks with commas."))
         info.setWordWrap(True)
         layout.addWidget(info)
         form = QFormLayout()
@@ -391,18 +393,20 @@ class DropTimers:
         for name in DISPLAY_ORDER:
             minutes = self.schedule[name]
             edit = QLineEdit(format_minutes(minutes))
-            edit.setAccessibleName(name + " UTC minute marks")
+            edit.setAccessibleName(tr(name + " UTC minute marks"))
             edit.setMaxLength(240)
-            form.addRow(name, edit)
+            form.addRow(tr(name), edit)
             fields[name] = edit
         advance = QSpinBox()
         advance.setRange(-60, 60)
         advance.setSuffix(" s")
         advance.setValue(self.advance_seconds)
-        advance.setAccessibleName("Countdown timing adjustment in seconds")
-        form.addRow("Timing adjustment", advance)
+        advance.setAccessibleName(tr("Countdown timing adjustment in seconds"))
+        form.addRow(tr("Timing adjustment"), advance)
         timing_help = QLabel(
-            "Positive seconds reach zero earlier. Negative seconds make it later. 0 uses unadjusted UTC."
+            tr(
+                "Positive seconds reach zero earlier. Negative seconds make it later. 0 uses unadjusted UTC."
+            )
         )
         timing_help.setWordWrap(True)
         form.addRow(timing_help)
@@ -416,18 +420,18 @@ class DropTimers:
         x.setRange(-40, 40)
         x.setSuffix("%")
         x.setValue(self.horizontal)
-        x.setAccessibleName("Horizontal offset from centre")
+        x.setAccessibleName(tr("Horizontal offset from centre"))
         y = QSpinBox()
         y.setRange(0, 40)
         y.setSuffix("%")
         y.setValue(self.vertical)
-        y.setAccessibleName("Distance below top of game window")
-        form.addRow("Horizontal offset", x)
-        form.addRow("Below top of game", y)
+        y.setAccessibleName(tr("Distance below top of game window"))
+        form.addRow(tr("Horizontal offset"), x)
+        form.addRow(tr("Below top of game"), y)
         layout.addLayout(form)
-        reset = QPushButton("Reset defaults")
+        reset = QPushButton(tr("Reset defaults"))
         layout.addWidget(reset)
-        error = QLabel("")
+        error = QLabel(tr(""))
         error.setObjectName("dropError")
         error.setWordWrap(True)
         layout.addWidget(error)
@@ -435,7 +439,8 @@ class DropTimers:
             QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel
         )
         layout.addWidget(buttons)
-        buttons.button(QDialogButtonBox.StandardButton.Cancel).setText("Back")
+        buttons.button(QDialogButtonBox.StandardButton.Cancel).setText(tr("Back"))
+        buttons.button(QDialogButtonBox.StandardButton.Save).setText(tr("Save"))
         buttons.rejected.connect(dialog.reject)
 
         def reset_values():
@@ -451,7 +456,7 @@ class DropTimers:
             try:
                 schedule = {name: parse_minutes(edit.text()) for name, edit in fields.items()}
             except ValueError as exc:
-                error.setText(str(exc))
+                error.setText(tr(str(exc)))
                 return
             self.enabled, self.schedule = enabled.isChecked(), schedule
             self.reminders = {name for name, box in reminder_choices.items() if box.isChecked()}
