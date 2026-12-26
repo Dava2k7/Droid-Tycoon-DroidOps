@@ -1,0 +1,137 @@
+name: Rebuild existing DroidOps 1.0.71 installer
+on:
+  push:
+    branches: [stage-droidops-1071]
+    paths: [.github/workflows/refresh-1071.yml]
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: droidops-release-1071
+  cancel-in-progress: false
+jobs:
+  refresh:
+    if: github.repository == 'Dava2k7/Droid-Tycoon-DroidOps'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 85
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: Dava2k7/Droid-Tycoon-DroidOps
+      TAG: v1.0.71
+      BRANCH: release/1.0.71-refresh
+      SETUP: Danksy_DroidOps_1.0.71_Windows_Setup.exe
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Apply only verified overlay files to current release source
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp overlay-refresh-1071.zip "$RUNNER_TEMP/overlay.zip"
+          echo '265c097045879c263d3a51928d14a9a72ab524a3fd4efc5084f7a9cd932a1cba  '"$RUNNER_TEMP/overlay.zip" | sha256sum -c -
+          base=$(gh api "repos/$GH_REPO/branches/main" --jq .commit.sha)
+          git fetch origin main --tags
+          git merge-base --is-ancestor 479ac6be64b644cf137e1bcb1e106e90ea42a2ab "$base"
+          git checkout --detach "$base"
+          tagref=$(git rev-parse "refs/tags/$TAG")
+          test "$(git rev-parse "$TAG^{commit}")" = 479ac6be64b644cf137e1bcb1e106e90ea42a2ab
+          python - <<'PY'
+          import os, pathlib, zipfile, hashlib, ast
+          expected={
+              'droidops/game_button_overlay.py':'36393c2ccc3e604070c8a7a6bd1b4946ef425b988d46b3d219dc62f9dfdb21c8',
+              'droidops/ui_catalog.py':'0f44fb6096ffd1b25f3f20698600cc5c305ba0ad28e21e2f11fb4616566d19ab',
+              'droidops/assets/overlay_brand_paths.json':'bd06ea8da535da3368d8b5f0fd5d3bff39cc8f8121180434e4c6871722e8b55d',
+              'droidops/assets/overlay_mascot.png':'ebdc7b72e1dc7953ec03acabcf0354be59fb553789681998b06f1e3f17335c10'}
+          with zipfile.ZipFile(pathlib.Path(os.environ['RUNNER_TEMP'])/'overlay.zip') as z:
+              assert set(z.namelist())==set(expected)
+              for name, digest in expected.items():
+                  content=z.read(name)
+                  assert hashlib.sha256(content).hexdigest()==digest
+                  if name.endswith('.py'): ast.parse(content)
+                  pathlib.Path(name).write_bytes(content)
+          PY
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add droidops/game_button_overlay.py droidops/ui_catalog.py droidops/assets/overlay_brand_paths.json droidops/assets/overlay_mascot.png
+          test "$(git diff --cached --name-only | wc -l)" -eq 4
+          git commit -m 'Refresh v1.0.71 packaged overlay artwork'
+          candidate=$(git rev-parse HEAD)
+          git push origin "HEAD:refs/heads/$BRANCH"
+          printf 'BASE=%s\nCANDIDATE=%s\nTAGREF=%s\n' "$base" "$candidate" "$tagref" >> "$GITHUB_ENV"
+      - name: Build and test full Windows installer
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh workflow run windows.yml --ref "$BRANCH"
+          run=
+          for i in {1..60}; do
+            run=$(gh api "repos/$GH_REPO/actions/workflows/windows.yml/runs?branch=release%2F1.0.71-refresh&event=workflow_dispatch" --jq ".workflow_runs[] | select(.head_sha == \"$CANDIDATE\") | .id" | head -1)
+            if [ -n "$run" ]; then break; fi
+            sleep 6
+          done
+          test -n "$run"
+          gh run watch "$run" --interval 20 --exit-status
+          test "$(gh api "repos/$GH_REPO/actions/runs/$run" --jq .conclusion)" = success
+          test "$(gh api "repos/$GH_REPO/actions/runs/$run" --jq .head_sha)" = "$CANDIDATE"
+          mkdir -p "$RUNNER_TEMP/verified" "$RUNNER_TEMP/rollback"
+          gh run download "$run" -n Danksy-DroidOps-Windows -D "$RUNNER_TEMP/verified"
+          cd "$RUNNER_TEMP/verified"
+          test "$(awk '{print $2}' SHA256SUMS.txt)" = "$SETUP"
+          sha256sum -c SHA256SUMS.txt
+          test "$(stat -c %s "$SETUP")" -gt 100000000
+          gh api "repos/$GH_REPO/releases/tags/$TAG" > "$RUNNER_TEMP/rollback/release.json"
+          gh release download "$TAG" -p "$SETUP" -p SHA256SUMS.txt -D "$RUNNER_TEMP/rollback"
+          cd "$RUNNER_TEMP/rollback"
+          sha256sum -c SHA256SUMS.txt
+          test "$(sha256sum "$SETUP" | cut -d' ' -f1)" = 2129708fbb0ec4a6c4f962f373f3abd7dcb50d0f83cea290c5749f8da659c78c
+      - uses: actions/upload-artifact@v6
+        with:
+          name: previous-v1.0.71-recovery
+          path: ${{ runner.temp }}/rollback
+          retention-days: 90
+      - name: Refresh existing release without changing title or notes
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GH_REPO/branches/main" --jq .commit.sha)" = "$BASE"
+          cd "$RUNNER_TEMP/verified"
+          cp "$SETUP" "staged-$SETUP"
+          cp SHA256SUMS.txt staged-SHA256SUMS.txt
+          gh release upload "$TAG" "staged-$SETUP" staged-SHA256SUMS.txt
+          python - <<'PY'
+          import hashlib,json,os,pathlib,subprocess
+          repo=os.environ['GH_REPO']; tag=os.environ['TAG']; setup=os.environ['SETUP']
+          old=json.load(open(pathlib.Path(os.environ['RUNNER_TEMP'])/'rollback/release.json'))
+          def api(*args): return json.loads(subprocess.check_output(['gh','api',*args]))
+          def release(): return api(f'repos/{repo}/releases/tags/{tag}')
+          def rename(a,name): return api('--method','PATCH',f'repos/{repo}/releases/assets/{a["id"]}','-f',f'name={name}')
+          r=release(); assert r['body']==old['body'] and r['name']==old['name'] and r['id']==old['id'] and not r['draft']
+          assets={a['name']:a for a in r['assets']}; pairs=[]
+          for name in (setup,'SHA256SUMS.txt'):
+              prev=assets[name]; next_=assets['staged-'+name]
+              assert prev['id']==next(a['id'] for a in old['assets'] if a['name']==name)
+              with open(name,'rb') as f: digest='sha256:'+hashlib.file_digest(f,'sha256').hexdigest()
+              assert next_['digest']==digest and next_['size']==pathlib.Path(name).stat().st_size
+              pairs.append((name,prev,next_))
+          changed=[]
+          try:
+              for name,prev,next_ in pairs:
+                  rename(prev,'recovery-'+name); changed.append((prev,name))
+                  rename(next_,name); changed.append((next_,'staged-'+name))
+              final=release(); a={x['name']:x for x in final['assets']}
+              assert final['body']==old['body'] and final['name']==old['name'] and final['id']==old['id']
+              assert all(a[name]['id']==next_['id'] for name,prev,next_ in pairs)
+              subprocess.check_call(['git','-C',os.environ['GITHUB_WORKSPACE'],'push','--atomic','--force-with-lease=refs/tags/'+tag+':'+os.environ['TAGREF'],'origin',os.environ['CANDIDATE']+':refs/heads/main',os.environ['CANDIDATE']+':refs/tags/'+tag])
+          except Exception:
+              for entry,oldname in reversed(changed):
+                  try: rename(entry,oldname)
+                  except Exception as exc: print('Recovery name restoration error:',exc)
+              raise
+          for name,prev,next_ in pairs:
+              print('Previous download count:',prev['name'],prev['download_count'])
+              subprocess.check_call(['gh','api','--method','DELETE',f'repos/{repo}/releases/assets/{prev["id"]}'])
+          final=release(); assert final['body']==old['body'] and final['name']==old['name'] and final['tag_name']==tag
+          assert {a['name'] for a in final['assets']}=={setup,'SHA256SUMS.txt'}
+          print('Verified same release and notes with refreshed installer and checksums.')
+          PY
