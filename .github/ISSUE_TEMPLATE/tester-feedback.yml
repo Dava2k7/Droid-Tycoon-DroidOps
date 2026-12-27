@@ -1,0 +1,44 @@
+name: International tester feedback
+description: Share what worked or did not work in DroidOps.
+title: "DroidOps tester feedback"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for testing DroidOps! Reports are public. Do not share personal details, account information or screenshots containing private information. You can write in your own language.
+  - type: input
+    id: version
+    attributes:
+      label: DroidOps version
+      placeholder: "1.0.71"
+    validations:
+      required: true
+  - type: input
+    id: app_language
+    attributes:
+      label: DroidOps language
+    validations:
+      required: true
+  - type: input
+    id: game_language
+    attributes:
+      label: Fortnite language
+    validations:
+      required: true
+  - type: input
+    id: resolution
+    attributes:
+      label: Screen resolution
+    validations:
+      required: true
+  - type: input
+    id: alert_result
+    attributes:
+      label: Droid Watch alert result
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Optional notes
+      description: What worked? What could be improved? Please omit personal details.
