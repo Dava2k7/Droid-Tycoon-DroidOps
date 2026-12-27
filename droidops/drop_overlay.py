@@ -1,6 +1,7 @@
 """Optional top-level Windows overlay. Only window placement metadata is read."""
 
 from .ui_text import tr
+from .game_button_overlay import credit_countdown_status
 
 import ctypes
 from ctypes import wintypes
@@ -17,6 +18,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QLayout,
     QPushButton,
     QSpinBox,
     QVBoxLayout,
@@ -126,6 +128,34 @@ class DropStrip(QFrame):
                 label.setAccessibleName(f"{tr(name.upper())} {value}")
 
 
+class CreditStrip(QFrame):
+    """Read-only credit ETA using the same visual treatment as the top timers."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("dropStrip")
+        self.setStyleSheet(STYLE)
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        row = QHBoxLayout(self)
+        row.setContentsMargins(14, 7, 14, 7)
+        self.label = QLabel()
+        self.label.setTextFormat(Qt.TextFormat.RichText)
+        self.label.setStyleSheet("background: transparent; font: bold 16px 'Consolas';")
+        self.label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        row.addWidget(self.label)
+        self.set_countdown("...")
+
+    def set_countdown(self, value):
+        title = tr("CREDIT TARGET")
+        text = (
+            f'<span style="color:#ffd886">{title}</span> <span style="color:#fff5fa">{value}</span>'
+        )
+        if self.label.text() != text:
+            self.label.setText(text)
+            self.label.setAccessibleName(f"{title} {value}")
+            self.adjustSize()
+
+
 class GameOverlay(QWidget):
     def __init__(self):
         super().__init__(
@@ -144,7 +174,20 @@ class GameOverlay(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         self.strip = DropStrip(self)
-        layout.addWidget(self.strip)
+        layout.addWidget(self.strip, 0, Qt.AlignmentFlag.AlignHCenter)
+        self.credit_strip = CreditStrip(self)
+        layout.addWidget(self.credit_strip, 0, Qt.AlignmentFlag.AlignHCenter)
+        layout.setSpacing(0)
+        layout.setSizeConstraint(QLayout.SizeConstraint.SetFixedSize)
+        self.credit_strip.hide()
+        self.adjustSize()
+
+    def set_rows(self, drops_enabled, credit_value):
+        self.strip.setVisible(bool(drops_enabled))
+        self.credit_strip.setVisible(credit_value != "OFF")
+        if credit_value != "OFF":
+            self.credit_strip.set_countdown(credit_value)
+        self.layout().activate()
         self.adjustSize()
 
     def place(self, bounds, horizontal, vertical):
@@ -285,8 +328,15 @@ class DropTimers:
                 self.preview_advance if self.preview_advance is not None else self.advance_seconds,
             )
         self.update_reminders(now)
-        if self.enabled:
+        credit_value = credit_countdown_status(getattr(self.parent, "credit_dialog", None))
+        self.overlay.set_rows(self.enabled, credit_value)
+        if self.enabled or credit_value != "OFF":
             game = self.game_window()
+            # A credit-only overlay belongs over Fortnite, not an unrelated desktop.
+            if not self.enabled and not game:
+                self.overlay.hide()
+                self.last_placement = None
+                return
             bounds = (
                 self.client_area(game) if game and not ctypes.windll.user32.IsIconic(game) else None
             )
@@ -300,9 +350,19 @@ class DropTimers:
                 )
                 bounds = monitor_area(anchor)
             if bounds:
-                placement = (game, bounds, self.horizontal, self.vertical)
+                horizontal, vertical = (
+                    (self.horizontal, self.vertical) if self.enabled else (0, DEFAULT_Y)
+                )
+                placement = (
+                    game,
+                    bounds,
+                    horizontal,
+                    vertical,
+                    self.overlay.width(),
+                    self.overlay.height(),
+                )
                 if placement != self.last_placement or not self.overlay.isVisible():
-                    self.overlay.place(bounds, self.horizontal, self.vertical)
+                    self.overlay.place(bounds, horizontal, vertical)
                     self.last_placement = placement if self.overlay.isVisible() else None
                 return
         self.overlay.hide()

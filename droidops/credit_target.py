@@ -17,6 +17,7 @@ UNIT_NAMES = {
 UNITS = {unit: 1000**index for index, unit in enumerate(UNIT_NAMES)}
 WARNING_SECONDS = 60
 CONFIRMATIONS = 3
+PREVIEW_WIDTH, PREVIEW_HEIGHT = 432, 76
 
 
 def credits(amount, unit, *, reading=False):
@@ -81,13 +82,14 @@ class Target:
 def credit_region(bounds):
     left, top, right, bottom = bounds
     w, h = right - left, bottom - top
-    # Stay clear of the desktop edge and the taskbar. The icon starts at
-    # 2.75% of the reference width and the white digits end near 12.5%.
+    # Keep the complete long Qa/Qt amount and some clearance. The coin
+    # starts near 2.75%; six-digit balances can extend beyond 16.5%.
+    # The coin-relative reader still isolates the first contiguous white row.
     return (
         left + round(w * 0.012),
-        top + round(h * 0.784),
-        left + round(w * 0.18),
-        top + round(h * 0.882),
+        top + round(h * 0.778),
+        left + round(w * 0.19),
+        top + round(h * 0.889),
     )
 
 
@@ -184,6 +186,9 @@ def read_amount(mask, ocr):
             parts = parts[:index]
             split = True
             break
+    # Never interpret a cropped terminal character as another unit.
+    if any(x + w >= mask.shape[1] - 1 or y + h >= mask.shape[0] - 1 for x, y, w, h, _, _ in parts):
+        return None
     glyphs = [np.uint8(labels[y : y + h, x : x + w] == i) * 255 for x, y, w, h, i, dot in parts]
     unit, length = _suffix(glyphs, ocr)
     if unit is None:
@@ -270,8 +275,23 @@ def scan_balance(frame, ocr):
         roi = bgr[top : top + round(87 * scale), left : left + round(465 * scale)]
         if roi.shape[0] < round(86 * scale) or roi.shape[1] < 72 * scale:
             continue
-        crop = bgr[y : y + h, x : left + round(370 * scale)]
-        rgb = cv2.cvtColor(cv2.resize(crop, (288, 56)), cv2.COLOR_BGR2RGB)
+        # The old preview stopped 95 reference pixels before the OCR
+        # region, visibly cropping long Qa/Qt suffixes. Include the complete
+        # actual reader region and retain its aspect ratio in the preview.
+        margin = max(2, round(4 * scale))
+        crop = bgr[
+            max(0, y - margin) : max(y + h, top + roi.shape[0]) + margin,
+            max(0, x - margin) : left + roi.shape[1] + margin,
+        ]
+        ch, cw = crop.shape[:2]
+        fit = min(PREVIEW_WIDTH / cw, PREVIEW_HEIGHT / ch)
+        pw, ph = max(1, round(cw * fit)), max(1, round(ch * fit))
+        resized = cv2.resize(
+            crop, (pw, ph), interpolation=cv2.INTER_AREA if fit < 1 else cv2.INTER_CUBIC
+        )
+        rgb = np.zeros((PREVIEW_HEIGHT, PREVIEW_WIDTH, 3), dtype=np.uint8)
+        px, py = (PREVIEW_WIDTH - pw) // 2, (PREVIEW_HEIGHT - ph) // 2
+        rgb[py : py + ph, px : px + pw] = cv2.cvtColor(resized, cv2.COLOR_BGR2RGB)
         preview = rgb.tobytes()
         row = cv2.resize(roi, (round(roi.shape[1] / scale), 87), interpolation=cv2.INTER_CUBIC)
         white = row.min(axis=2)
@@ -305,9 +325,9 @@ def capture_balance(screen, window, bounds, visibility, ocr):
 
     left, top, right, bottom = bounds
     width, height = right - left, bottom - top
-    # On the reference HUD the coin and amount occupy x=2.7..12.5%, y=81..85%.
-    # Test inside the HUD, not the extreme left screen edge or below the HUD.
-    for fx in (0.04, 0.065, 0.085, 0.105, 0.12):
+    # On the reference HUD a long amount can extend to 16.5%. Check
+    # visibility of the suffix area as well as the coin and digits.
+    for fx in (0.04, 0.065, 0.085, 0.105, 0.12, 0.14, 0.16, 0.17):
         x = left + round(width * fx)
         y = top + round(height * 0.83)
         if visibility.window_at_centre((x, y, x + 1, y + 1)) != window:

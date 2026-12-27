@@ -177,6 +177,9 @@ def test_actual_drop_update_is_focus_independent(monkeypatch):
         drops.parent = SimpleNamespace(winId=lambda: 456)
         drops.overlay = SimpleNamespace(
             strip=SimpleNamespace(set_times=Mock()),
+            set_rows=Mock(),
+            width=lambda: 488,
+            height=lambda: 36,
             isVisible=lambda: False,
             place=Mock(),
             hide=Mock(),

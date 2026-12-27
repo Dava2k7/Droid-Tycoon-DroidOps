@@ -174,6 +174,9 @@ def test_dock_makes_way_for_shutdown_and_resumes_after_cancellation():
                 target=SimpleNamespace(deadline=None),
             )
             overlay.update()
+            assert overlay.dock.isVisible()  # An unreadable credit frame is not a confirmed lobby.
+            main.credit_dialog.lobby.confirmed_since = 11
+            overlay.update()
             assert not overlay.dock.isVisible()
             main.credit_dialog.lobby = None
             overlay.update()
@@ -208,9 +211,22 @@ def test_size_position_and_lock_saved_and_restored(tmp_path):
     with patch("droidops.game_button_overlay.place_native", return_value=True):
         try:
             controller.update()
-            assert controller.dock.buttons["srb_btn"].width() == 142
+            assert controller.dock.buttons["srb_btn"].width() == round(
+                142 * min(2000 / 2560, 1000 / 1440) / controller.dock.devicePixelRatioF()
+            )
             controller.set_settings(scale=140, horizontal=250, vertical=800, locked=False)
-            assert controller.dock.buttons["srb_btn"].width() == 199
+            assert (
+                abs(
+                    controller.dock.buttons["srb_btn"].width()
+                    - round(
+                        142
+                        * 1.4
+                        * min(2000 / 2560, 1000 / 1440)
+                        / controller.dock.devicePixelRatioF()
+                    )
+                )
+                <= 1
+            )
             assert controller.dock.locked is False
             assert controller.dock.buttons["stop_btn"].isEnabled()
             expected = dock_position(calls.bounds, (199, 450), 250, 800)
@@ -824,9 +840,9 @@ def test_read_only_status_boxes_follow_real_state_and_scale():
                 # Only the three timer badges grow; Droid Watch remains compact.
                 for box in list(boxes.values())[1:]:
                     assert box.width() >= boxes["watch"].width()
-                    assert box.height() >= round(19 * scale / 100)
+                    assert box.height() >= round(19 * overlay.dock.effective_scale / 100)
                     assert box.value.rendered_text_size()[1] <= box.value.height()
-                assert boxes["watch"].height() == round(24 * scale / 100)
+                assert boxes["watch"].height() == round(24 * overlay.dock.effective_scale / 100)
                 assert (
                     boxes["watch"].y() - overlay.dock.buttons["stop_btn"].geometry().bottom()
                     > overlay.dock.layout().spacing()

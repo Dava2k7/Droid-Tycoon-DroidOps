@@ -10,6 +10,7 @@ import math
 import threading
 from dataclasses import dataclass
 from pathlib import Path
+from types import SimpleNamespace
 
 from PySide6.QtCore import (
     QEasingCurve,
@@ -25,11 +26,14 @@ from PySide6.QtCore import (
     QSize,
     QEvent,
     QSettings,
+    QUrl,
 )
 from PySide6.QtGui import (
     QColor,
     QIcon,
     QPixmap,
+    QImage,
+    QDesktopServices,
     QPainter,
     QPen,
     QFont,
@@ -70,8 +74,8 @@ from .drop_overlay import DropTimers
 from .timer_menu import TimerMenu
 from .playtime_reward import RewardNudge
 from .pickaxe_guard import PickaxeGuard
-from .credit_dialog import CreditDialog
-from .game_button_overlay import GameButtonOverlay
+from .credit_dialog import CreditDialog, dashboard_credit_forecast
+from .game_button_overlay import GameButtonOverlay, timed_shutdown_readout
 from .cb23_turn import run_right_stick_turn
 from .xinput_status import TurnObservation
 from .resources import asset_path
@@ -358,6 +362,223 @@ class TraceSwitch(QCheckBox):
         p.setBrush(QColor("#ffe0e8" if on else "#aa9ba7"))
         p.drawEllipse(QPointF(65 if on else 50, 11), 4.8, 4.8)
         p.end()
+
+
+class CreditMiniLabel(QLabel):
+    """Scale actual glyphs rather than relying on native small-font substitution."""
+
+    def __init__(self, text):
+        super().__init__(text)
+        self.family = "Segoe UI"
+        self.requested = 10
+        self.color = "#cdb4c1"
+        self.setStyleSheet("background:transparent;border:none;")
+
+    def _metrics(self):
+        font = QFont(self.family)
+        font.setBold(True)
+        font.setPixelSize(max(18, 3 * self.requested))
+        metrics = QFontMetricsF(font, self)
+        lines = self.text().split("\n")
+        width = max(1, max(metrics.horizontalAdvance(line) for line in lines))
+        height = max(1, metrics.height() * len(lines))
+        scale = min(
+            self.requested / font.pixelSize(),
+            max(0, self.width() - 2) / width,
+            max(0, self.height() - 1) / height,
+        )
+        return font, metrics, lines, scale
+
+    def rendered_text_size(self):
+        _, metrics, lines, scale = self._metrics()
+        return max(
+            metrics.horizontalAdvance(line) for line in lines
+        ) * scale, metrics.height() * len(lines) * scale
+
+    def paintEvent(self, event):
+        font, metrics, lines, scale = self._metrics()
+        if scale <= 0:
+            return
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.TextAntialiasing, True)
+        p.setFont(font)
+        p.setPen(QColor(self.color))
+        p.translate(0, (self.height() - metrics.height() * len(lines) * scale) / 2)
+        p.scale(scale, scale)
+        for i, line in enumerate(lines):
+            x = (self.width() / scale - metrics.horizontalAdvance(line)) / 2
+            p.drawText(QPointF(x, metrics.ascent() + i * metrics.height()), line)
+        p.end()
+
+
+class CreditDashboardReadout(QFrame):
+    """Transparent status readout centred between the visible status and Connect."""
+
+    LABELS = {
+        "en": ("TIME REMAINING", "EST. ARRIVAL"),
+        "es": ("TIEMPO RESTANTE", "LLEGADA EST."),
+        "fr": ("TEMPS RESTANT", "ARRIVÉE EST."),
+        "de": ("RESTZEIT", "VORAUSS. ANKUNFT"),
+        "pt-BR": ("TEMPO RESTANTE", "CHEGADA EST."),
+        "it": ("TEMPO RIMASTO", "ARRIVO STIMATO"),
+    }
+    SHORT_LABELS = {
+        "en": ("REMAINING", "ARRIVAL"),
+        "es": ("RESTANTE", "LLEGADA"),
+        "fr": ("RESTANT", "ARRIVÉE"),
+        "de": ("RESTZEIT", "ANKUNFT"),
+        "pt-BR": ("RESTANTE", "CHEGADA"),
+        "it": ("RIMASTO", "ARRIVO"),
+    }
+
+    def __init__(self, dashboard):
+        super().__init__(dashboard.status_panel)
+        self.dashboard = dashboard
+        self.setObjectName("creditDashboardReadout")
+        self.setStyleSheet(
+            "QFrame#creditDashboardReadout {background:transparent;border:none;}"
+            "QLabel {background:transparent;border:none;}"
+        )
+        self.setFixedHeight(61)
+        self.setMinimumWidth(0)
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(5)
+        credit_row = QWidget(self)
+        credit_row.setStyleSheet("background:transparent;border:none;")
+        credit_row.setFixedHeight(37)
+        layout = QHBoxLayout(credit_row)
+        layout.setContentsMargins(3, 0, 3, 0)
+        layout.setSpacing(6)
+        outer.addWidget(credit_row)
+        self.shutdown_line = CreditMiniLabel("")
+        self.shutdown_line.setFixedHeight(19)
+        self.shutdown_line.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        outer.addWidget(self.shutdown_line)
+        self._positioning = False
+        self.headings = []
+        self.values = []
+        self._styles = {}
+        self.long_headings = self.LABELS.get(current_language(), self.LABELS["en"])
+        for text in self.long_headings:
+            col = QVBoxLayout()
+            col.setSpacing(7)
+            caption = CreditMiniLabel(text)
+            value = CreditMiniLabel("—")
+            for label in (caption, value):
+                label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+                label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
+                if label is caption:
+                    label.setFixedHeight(13)
+                    col.addWidget(label, 0)
+                else:
+                    label.setFixedHeight(17)
+                    col.addWidget(label, 1)
+            self.headings.append(caption)
+            self.values.append(value)
+            layout.addLayout(col, 1)
+        self._styles = {}
+        self.timer = QTimer(self)
+        self.timer.setInterval(250)
+        self.timer.timeout.connect(self.refresh)
+        self.timer.start()
+        self.refresh()
+
+    def _fit_label(self, label, text, maximum, bold_color, family):
+        key = (maximum, bold_color, family)
+        if self._styles.get(label) != key:
+            self._styles[label] = key
+            label.requested = maximum
+            label.family = family
+            label.color = bold_color
+            label.update()
+        if label.text() != text:
+            label.setText(text)
+
+    def _visible_text_right(self, widget, title=False):
+        # Match DepthLabel's actual custom glyph path, not its invisible allocated width.
+        rect = widget.contentsRect()
+        font = widget.font()
+        if title:
+            if widget.property("reference_condensed"):
+                font.setStretch(78)
+            font.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 1.25)
+            path = QPainterPath()
+            path.addText(0, 0, font, widget.text())
+            width = path.boundingRect().width()
+            if current_language() != "en":
+                while width > max(1, rect.width() - 8) and font.pixelSize() > 14:
+                    font.setPixelSize(font.pixelSize() - 1)
+                    path = QPainterPath()
+                    path.addText(0, 0, font, widget.text())
+                    width = path.boundingRect().width()
+            width += 5  # visible depth/outline
+        else:
+            metrics = QFontMetricsF(font, widget)
+            width = max(
+                (metrics.horizontalAdvance(line) for line in widget.text().split("\n")), default=0
+            )
+        return widget.x() + rect.x() + min(rect.width(), width)
+
+    def recenter(self):
+        d = self.dashboard
+        if self._positioning or not hasattr(d, "connect_btn"):
+            return
+        self._positioning = True
+        try:
+            left = max(self._visible_text_right(d.status, True), self._visible_text_right(d.detail))
+            right = d.connect_btn.geometry().left()
+            # Equal padding around the actual words at both ends.
+            width = max(1, min(230, round(right - left - 24)))
+            x = round((left + right - width) / 2)
+            top = (
+                round(
+                    (d.status.geometry().top() + d.detail.geometry().bottom() + 1 - self.height())
+                    / 2
+                )
+                - 1
+            )
+            top = max(15, min(d.status_panel.height() - self.height() - 8, top))
+            if self.geometry().getRect() != (x, top, width, self.height()):
+                self.setGeometry(x, top, width, self.height())
+            self.raise_()
+        finally:
+            self._positioning = False
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+
+    def refresh(self):
+        if not hasattr(self, "values"):
+            return
+        self.recenter()
+        dialog = getattr(self.dashboard, "credit_dialog", None)
+        values = dashboard_credit_forecast(dialog)
+        timer = getattr(getattr(self.dashboard, "timer_menu", None), "timed_shutdown", None)
+        title, countdown = timed_shutdown_readout(timer)
+        self._fit_label(
+            self.shutdown_line,
+            f"{title}   {countdown}" if countdown else "",
+            13,
+            "#ffb8b3",
+            "Segoe UI",
+        )
+        if self.isVisible() and not self.window().isMinimized():
+            # Fit both labels to their actual width so next-day dates never clip.
+            short = self.SHORT_LABELS.get(current_language(), self.SHORT_LABELS["en"])
+            for i, label in enumerate(self.headings):
+                text = self.long_headings[i] if label.width() >= 75 else short[i]
+                self._fit_label(label, text, 10, "#cdb4c1", "Segoe UI")
+            for i, (label, text) in enumerate(zip(self.values, values)):
+                if i == 1:
+                    text = text.replace(", ", " ")
+                self._fit_label(label, text, 15, "#ffd886", "Consolas")
+        else:
+            for label, text in zip(self.values, values):
+                if label.text() != text:
+                    label.setText(text)
 
 
 class PulseCanvas(QWidget):
@@ -1107,7 +1328,7 @@ class DutyDial(QWidget):
 class ChevronRail(QWidget):
     def __init__(self):
         super().__init__()
-        self.setFixedHeight(34)
+        self.setFixedSize(105, 34)
         self.phase = 0
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.advance)
@@ -1136,10 +1357,6 @@ class ChevronRail(QWidget):
             p.fillPath(path, QColor("#ed2944" if bright else "#591627"))
             p.setPen(QPen(QColor("#ff8190" if bright else "#9d293c"), 1))
             p.drawPath(path)
-        p.setPen(QPen(QColor("#6e2230"), 1))
-        p.drawLine(
-            QPoint(120, 17), QPoint(max(121, int(self.width() * 34 / self.height()) - 8), 17)
-        )
         p.end()
 
 
@@ -1409,6 +1626,71 @@ def label(text, name=None, wrap=False):
     return w
 
 
+class PintSupportButton(QPushButton):
+    """Optional dashboard-only creator support link."""
+
+    base_height = 32
+    support_url = "https://paypal.me/Movbuster"
+    glass = QRectF(175, 27, 209, 376)
+    caption = QRectF(87, 406, 384, 43)
+
+    def __init__(self):
+        super().__init__("")
+        self.setObjectName("pintSupportButton")
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.setStyleSheet("background: transparent; border: none; padding: 0;")
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        name = {
+            "es": "Invítame a una cerveza (PayPal)",
+            "fr": "Offrez-moi une bière (PayPal)",
+            "de": "Spendiere mir ein Bier (PayPal)",
+            "pt-BR": "Pague-me uma cerveja (PayPal)",
+            "it": "Offrimi una birra (PayPal)",
+        }.get(current_language(), "Buy me a pint (PayPal)")
+        self.setAccessibleName(name)
+        self.setToolTip(name)
+        self.art = QImage(str(asset_path("overlay_pint.png")))
+        self.available = (
+            not self.art.isNull()
+            and self.art.size().width() == 560
+            and self.art.size().height() == 512
+        )
+        self.fit(100)
+        self.set_interactive(True)
+        self.clicked.connect(self.open_support_page)
+
+    def fit(self, scale):
+        f = scale / 100
+        self.setFixedSize(max(30, round(74 * f)), max(13, round(self.base_height * f)))
+
+    def set_interactive(self, enabled):
+        enabled = bool(enabled and self.available)
+        self.setEnabled(enabled)
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, not enabled)
+
+    def open_support_page(self):
+        if self.available and self.isEnabled() and self.isVisible():
+            return QDesktopServices.openUrl(QUrl(self.support_url))
+        return False
+
+    def paintEvent(self, event):
+        if not self.available:
+            return
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        f = self.height() / self.base_height
+        p.translate(self.width() / 2, 0)
+        p.scale(f, f)
+        h = 30
+        w = h * self.glass.width() / self.glass.height()
+        p.drawImage(QRectF(-w / 2, 1, w, h), self.art, self.glass)
+        tw = 59
+        th = tw * self.caption.height() / self.caption.width()
+        x, y = -tw / 2, 16 - th / 2
+        p.drawImage(QRectF(x, y, tw, th), self.art, self.caption)
+        p.end()
+
+
 class Clicker(QMainWindow):
     def __init__(self):
         super().__init__()
@@ -1587,8 +1869,18 @@ class Clicker(QMainWindow):
         )
         self.creator_credit.setFixedHeight(36)
         iv.addWidget(self.creator_credit)
+        self.pint_support = PintSupportButton()
+        self.pint_support.setVisible(self.pint_support.available)
+        self.creator_arrows = ChevronRail()
+        self.creator_support_layout = QHBoxLayout()
+        self.creator_support_layout.setContentsMargins(0, 0, 0, 0)
+        self.creator_support_layout.setSpacing(10)
+        self.creator_support_layout.addStretch(1)
+        self.creator_support_layout.addWidget(self.creator_arrows, 0, Qt.AlignmentFlag.AlignVCenter)
+        self.creator_support_layout.addWidget(self.pint_support, 0, Qt.AlignmentFlag.AlignVCenter)
+        self.creator_support_layout.addStretch(1)
+        iv.addLayout(self.creator_support_layout)
         iv.addStretch(1)
-        iv.addWidget(ChevronRail())
         # Share the right instrument column's full height: its lower border
         # must line up precisely with the Live Telemetry lower border.
         identity.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Expanding)
@@ -1611,10 +1903,22 @@ class Clicker(QMainWindow):
         st.addWidget(self.status)
         st.addWidget(self.detail)
         sr.addLayout(st, 1)
+        self.credit_readout = CreditDashboardReadout(self)
+        credit_space = QWidget(statusPanel)
+        credit_space.setMinimumWidth(90)
+        credit_space.setMaximumWidth(230)
+        credit_space.setFixedHeight(48)
+        credit_space.setStyleSheet("background:transparent;border:none;")
+        credit_space.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        sr.addWidget(credit_space, 2, Qt.AlignmentFlag.AlignVCenter)
         self.connect_btn = GlossButton(tr("CONNECT"), "connect")
         self.connect_btn.setMinimumWidth(126)
         self.connect_btn.clicked.connect(self.connect_pad)
-        sr.addWidget(self.connect_btn, 0, Qt.AlignmentFlag.AlignVCenter)
+        right_slot = QHBoxLayout()
+        right_slot.setContentsMargins(0, 0, 0, 0)
+        right_slot.addStretch()
+        right_slot.addWidget(self.connect_btn, 0, Qt.AlignmentFlag.AlignVCenter)
+        sr.addLayout(right_slot, 1)
         right.addWidget(statusPanel)
         right.addSpacing(9)
         self.after_status = right.itemAt(right.count() - 1).spacerItem()
@@ -1930,6 +2234,10 @@ class Clicker(QMainWindow):
         )
         self.brand_line.setFixedWidth(brand_width)
         self.product_title.setFixedWidth(brand_width)
+        # Maintain the centred pint/arrows pair under the gamer tag.
+        self.pint_support.fit(round(100 * s))
+        self.creator_arrows.setFixedSize(n(105), n(34))
+        self.creator_support_layout.setSpacing(n(10))
         self.art.setFixedHeight(420)
         self.status_panel.setFixedHeight(round(103 + 143 * t))
         self.status_layout.setContentsMargins(
@@ -1966,6 +2274,8 @@ class Clicker(QMainWindow):
         )
         self.dial.setFixedSize(n(108), n(108))
         self.visual.setFixedHeight(round(94 + 40 * t))
+        self.credit_readout.setFixedHeight(61)
+        self.credit_readout.setMaximumWidth(round(230 + 100 * t))
         self.count.setMinimumWidth(round(74 + 67 * t))
         self.mono.setFixedSize(round(100 + 100 * t), round(125 + 85 * t))
         self.right_layout.invalidate()
@@ -2234,7 +2544,7 @@ class Clicker(QMainWindow):
             in_header = hasattr(self, "header") and (
                 obj is self.header or self.header.isAncestorOf(obj)
             )
-            if in_header and not isinstance(obj, FrameControlButton):
+            if in_header and not isinstance(obj, (FrameControlButton, PintSupportButton)):
                 if kind == QEvent.Type.MouseButtonDblClick:
                     return True  # Double-click does not maximise the fixed window.
                 if kind == QEvent.Type.MouseButtonPress:
@@ -2341,10 +2651,23 @@ class Clicker(QMainWindow):
             finally:
                 self.move_stick(0.0)
 
-    def pulse_once(self, control, duration, *, nudge=False):
+    def pulse_once(self, control, duration, *, nudge=False, pause=None):
+        def blocked():
+            return self.stop_event.is_set() or (pause is not None and pause.is_set())
+
+        def wait_until(deadline):
+            if pause is None:
+                return self.stop_event.wait(max(0, deadline - time.perf_counter()))
+            while not blocked():
+                remaining = deadline - time.perf_counter()
+                if remaining <= 0:
+                    return False
+                self.stop_event.wait(min(remaining, 0.02))
+            return True
+
         with self.pad_lock:
-            if self.stop_event.is_set():
-                return
+            if blocked():
+                return False
 
             pressed = control is not None
             moving = False
@@ -2355,7 +2678,7 @@ class Clicker(QMainWindow):
                     press_at = time.perf_counter()
                     changes.append((press_at + duration, None))
                     self.events.trace_edge.emit(True, press_at)
-                if nudge:
+                if nudge and not blocked():
                     moving = True
                     self.move_stick(NUDGE_STRENGTH)
                     moved_at = time.perf_counter()
@@ -2369,7 +2692,7 @@ class Clicker(QMainWindow):
                     changes.sort(key=lambda change: change[0])
 
                 for deadline, vertical in changes:
-                    if self.stop_event.wait(max(0, deadline - time.perf_counter())):
+                    if wait_until(deadline) or blocked():
                         break
                     if vertical is None:
                         self.release(control)
@@ -2386,6 +2709,7 @@ class Clicker(QMainWindow):
                     if pressed:
                         self.release(control)
                         self.events.trace_edge.emit(False, time.perf_counter())
+            return not blocked()
 
     def test_pulse(self):
         if self.running or not self.connect_pad():
@@ -2769,18 +3093,57 @@ class Clicker(QMainWindow):
         # The default harvesting input is Right Trigger. Do not modify other
         # user-selected input loops or CB-23/Test Input.
         guard = PickaxeGuard(is_fortnite_window) if control == "Right Trigger" else None
+        pause = getattr(getattr(self, "credit_dialog", None), "lobby_input_pause", None)
+        timer_pause = getattr(
+            getattr(getattr(self, "timer_menu", None), "timed_shutdown", None),
+            "lobby_input_pause",
+            None,
+        )
+
+        def paused():
+            return (pause is not None and pause.is_set()) or (
+                timer_pause is not None and timer_pause.is_set()
+            )
+
+        combined_pause = (
+            SimpleNamespace(is_set=paused) if pause is not None or timer_pause is not None else None
+        )
+
+        def wait_for_input(seconds):
+            if combined_pause is None:
+                return self.stop_event.wait(seconds)
+            deadline = time.perf_counter() + seconds
+            while not self.stop_event.is_set() and not paused():
+                remaining = deadline - time.perf_counter()
+                if remaining <= 0:
+                    return False
+                self.stop_event.wait(min(remaining, 0.02))
+            return True
+
+        def wait_for_gameplay():
+            if not paused():
+                return not self.stop_event.is_set()
+            # No Y, trigger, or stick input while the credit guard is checking.
+            while paused() and not self.stop_event.is_set():
+                self.stop_event.wait(0.05)
+            if guard is not None:
+                guard.latch.reset()  # discard pre-lobby hotbar evidence
+            return not self.stop_event.is_set()
 
         def tap_pickaxe():
             # Release Y even if F8 is pressed during the correction.
             with self.pad_lock:
                 if self.stop_event.is_set():
                     return False
+                if paused():
+                    return True
                 try:
                     self.press("Y")
-                    self.stop_event.wait(0.075)
+                    wait_for_input(0.075)
                 finally:
                     self.release("Y")
-            return not self.stop_event.wait(0.20)
+            wait_for_input(0.20)
+            return not self.stop_event.is_set()
 
         try:
             reward.start()
@@ -2789,6 +3152,8 @@ class Clicker(QMainWindow):
                 guard.start()
                 deadline = time.monotonic() + PICKAXE_STARTUP_GRACE
                 while not self.stop_event.is_set():
+                    if not wait_for_gameplay():
+                        return
                     action = guard.startup_action(time.monotonic())
                     if action == "ready":
                         startup_pending = False
@@ -2810,6 +3175,8 @@ class Clicker(QMainWindow):
                         return
                 next_tick = time.perf_counter()
             while not self.stop_event.is_set():
+                if not wait_for_gameplay():
+                    break
                 if guard is not None and startup_pending:
                     # The user requested that Auto Scrap start even if the HUD
                     # is uncertain. Keep the initial recognition opportunistic,
@@ -2827,17 +3194,28 @@ class Clicker(QMainWindow):
                     if not tap_pickaxe():
                         break
                     next_tick = time.perf_counter()
+                if paused():
+                    next_tick = time.perf_counter()
+                    continue
                 nudge = reward.due(time.monotonic(), NUDGE_INTERVAL)
-                self.pulse_once(control, duration, nudge=nudge)
+                options = {"nudge": nudge}
+                if combined_pause is not None:
+                    options["pause"] = combined_pause
+                completed = self.pulse_once(control, duration, **options)
                 if self.stop_event.is_set():
                     break
+                if completed is False or paused():
+                    next_tick = time.perf_counter()
+                    continue
                 count += 1
                 if count == 1 or count % 5 == 0:
                     self.events.count.emit(count)
                 next_tick += interval
                 delay = next_tick - time.perf_counter()
                 if delay > 0:
-                    self.stop_event.wait(delay)
+                    was_interrupted = wait_for_input(delay)
+                    if was_interrupted:
+                        next_tick = time.perf_counter()
                 else:
                     next_tick = time.perf_counter()
         except Exception as exc:
@@ -3019,9 +3397,21 @@ class Clicker(QMainWindow):
         )
         self.credit_btn.role = "danger" if armed else "secondary"
         self.credit_btn.update()
-        self.stop_btn.setEnabled(self.running or armed)
+        self.stop_btn.setEnabled(
+            self.running
+            or armed
+            or bool(
+                getattr(
+                    getattr(getattr(self, "timer_menu", None), "timed_shutdown", None),
+                    "active",
+                    False,
+                )
+            )
+        )
 
     def stop(self):
+        if getattr(getattr(self, "timer_menu", None), "timed_shutdown", None) is not None:
+            self.timer_menu.timed_shutdown.cancel()
         if self.credit_dialog.target:
             self.credit_dialog.cancel()
         self._stop_running_action()
@@ -3063,7 +3453,9 @@ class Clicker(QMainWindow):
             self.detail.setText(tr("Controller connected and ready for another session."))
         self.start_btn.setEnabled(True)
         self.input_test_btn.setEnabled(True)
-        self.stop_btn.setEnabled(self.credit_dialog.target is not None)
+        self.stop_btn.setEnabled(
+            self.credit_dialog.target is not None or self.timer_menu.timed_shutdown.active
+        )
         self.cb23_btn.setEnabled(True)
         self.control.setEnabled(True)
         self.interval.setEnabled(True)

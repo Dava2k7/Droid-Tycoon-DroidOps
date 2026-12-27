@@ -1,17 +1,26 @@
 """Independent settings for the UTC overlay and the on-screen mission clock."""
 
-from .ui_text import tr
+from .ui_text import tr, fit_dialog_height
 
 from .alert_audio import audio
 from .rebirth import RebirthGate, monitor as watch_ready
 import threading
 import time
+import math
+import subprocess
+from .credit_target import BalanceScan, monitor_balance, WARNING_SECONDS
+from .lobby_detection import LobbyGuard, LobbyScan, MAX_GAP
+from .shutdown_overlay import ShutdownOverlay, watch_protection
+from .credit_dialog import request_shutdown
 
-from PySide6.QtCore import QObject, QRectF, QSignalBlocker, Qt, Signal
-from PySide6.QtGui import QColor, QPainter, QPen
+from PySide6.QtCore import QObject, QRectF, QSignalBlocker, Qt, Signal, QTimer
+from PySide6.QtGui import QColor, QPainter, QPen, QIntValidator
 from PySide6.QtWidgets import (
     QCheckBox,
     QDialog,
+    QFrame,
+    QApplication,
+    QLineEdit,
     QHBoxLayout,
     QLabel,
     QMessageBox,
@@ -122,6 +131,453 @@ class TimerChoice(QPushButton):
         self.setAccessibleDescription(tr(detail))
 
 
+_SHUTDOWN_UI = {
+    "en": (
+        "Shutdown in",
+        "Days",
+        "Hours",
+        "Minutes",
+        "ARMED • {0} remaining",
+        "Shutdown on timer expiry or confirmed Fortnite lobby. 60-second cancel warning. F8 cancels.",
+        "Cancel the armed Credit Target first.",
+        "Enter a shutdown duration above zero.",
+        "SHUTDOWN TIMER COMPLETE",
+        "PC shutdown in {0}s",
+        "Shutdown failed.",
+    ),
+    "es": (
+        "Apagar en",
+        "Días",
+        "Horas",
+        "Minutos",
+        "ACTIVO • quedan {0}",
+        "Apagado al terminar el tiempo o confirmar el lobby. Aviso de 60 s. F8 cancela.",
+        "Cancela primero el objetivo de créditos.",
+        "Introduce una duración mayor que cero.",
+        "TEMPORIZADOR FINALIZADO",
+        "Apagado en {0}s",
+        "Error de apagado.",
+    ),
+    "fr": (
+        "Arrêt dans",
+        "Jours",
+        "Heures",
+        "Minutes",
+        "ACTIF • reste {0}",
+        "Arrêt à la fin du délai ou au salon confirmé. Préavis de 60 s. F8 annule.",
+        "Annulez d’abord l’objectif de crédits.",
+        "Entrez une durée supérieure à zéro.",
+        "MINUTEUR TERMINÉ",
+        "Arrêt du PC dans {0}s",
+        "Échec de l’arrêt.",
+    ),
+    "de": (
+        "Herunterfahren in",
+        "Tage",
+        "Stunden",
+        "Minuten",
+        "AKTIV • noch {0}",
+        "Herunterfahren bei Ablauf oder bestätigter Lobby. 60 s Warnung. F8 bricht ab.",
+        "Zuerst das Credit-Ziel abbrechen.",
+        "Eine Dauer größer als null eingeben.",
+        "TIMER ABGELAUFEN",
+        "PC aus in {0}s",
+        "Herunterfahren fehlgeschlagen.",
+    ),
+    "pt-BR": (
+        "Desligar em",
+        "Dias",
+        "Horas",
+        "Minutos",
+        "ATIVO • faltam {0}",
+        "Desliga ao fim do tempo ou lobby confirmado. Aviso de 60 s. F8 cancela.",
+        "Cancele primeiro a meta de créditos.",
+        "Insira uma duração superior a zero.",
+        "TEMPORIZADOR CONCLUÍDO",
+        "PC desliga em {0}s",
+        "Falha no desligamento.",
+    ),
+    "it": (
+        "Spegni tra",
+        "Giorni",
+        "Ore",
+        "Minuti",
+        "ATTIVO • restano {0}",
+        "Spegne allo scadere del tempo o lobby confermata. Avviso di 60 s. F8 annulla.",
+        "Annulla prima l’obiettivo crediti.",
+        "Inserisci una durata maggiore di zero.",
+        "TIMER TERMINATO",
+        "Spegnimento tra {0}s",
+        "Spegnimento non riuscito.",
+    ),
+}
+
+
+def _shutdown_text(i, *args):
+    from .locale import current_language
+
+    return _SHUTDOWN_UI.get(current_language(), _SHUTDOWN_UI["en"])[i].format(*args)
+
+
+class TimedShutdown(QObject):
+    """A session-only, explicitly armed duration and independent lobby guard."""
+
+    reading = Signal(object, object, float, str)
+    voice_ready = Signal(object, str, object)
+    changed = Signal()
+
+    def __init__(self, dashboard, parent=None):
+        super().__init__(parent)
+        self.dashboard = dashboard
+        self.duration = (0, 0, 0)
+        self.end = None
+        self.warning_end = None
+        self.warning_reason = None
+        self.last_tick = None
+        self.token = None
+        self.armed_event = threading.Event()
+        self.lobby_input_pause = threading.Event()
+        self.lobby = None
+        self.bounds = None
+        self.protected = ()
+        self.status_text = "OFF"
+        self.overlay = ShutdownOverlay(self.cancel)
+        self.clock = QTimer(self)
+        self.clock.setInterval(250)
+        self.clock.timeout.connect(self.tick)
+        self.reading.connect(self.receive)
+        self.voice_ready.connect(self._play_voice)
+
+    @property
+    def active(self):
+        return self.end is not None
+
+    def arm(self, days, hours, minutes):
+        if self.active:
+            return False
+        if self.dashboard.credit_dialog.target is not None:
+            self.status_text = _shutdown_text(6)
+            self.changed.emit()
+            return False
+        if not (0 <= days <= 30 and 0 <= hours <= 23 and 0 <= minutes <= 59):
+            self.status_text = _shutdown_text(7)
+            self.changed.emit()
+            return False
+        seconds = days * 86400 + hours * 3600 + minutes * 60
+        if not seconds:
+            self.status_text = _shutdown_text(7)
+            self.changed.emit()
+            return False
+        self.duration = (days, hours, minutes)
+        now = time.monotonic()
+        self.end = now + seconds
+        self.warning_end = self.warning_reason = None
+        self.last_tick = now
+        self.lobby = LobbyGuard(WARNING_SECONDS)
+        self.lobby_input_pause.clear()
+        self.bounds = None
+        self.protected = ()
+        self.armed_event.set()
+        token = self.token = threading.Event()
+
+        def scan():
+            try:
+                monitor_balance(
+                    token,
+                    lambda result, stamp: (
+                        self.reading.emit(token, result, stamp, "") if not token.is_set() else None
+                    ),
+                    self.armed_event,
+                )
+            except Exception:
+                if not token.is_set():
+                    self.reading.emit(token, None, time.monotonic(), "Capture unavailable")
+
+        threading.Thread(target=scan, name="TimedShutdownLobby", daemon=True).start()
+        self.clock.start()
+        self.tick()
+        return True
+
+    def _cancel_audio(self):
+        app = QApplication.instance()
+        if app is not None and hasattr(app, "_alert_audio"):
+            app._alert_audio.cancel("timed-lobby", stop=True)
+            app._alert_audio.cancel("timed-expiry", stop=True)
+
+    def cancel(self):
+        was_active = self.active
+        self.end = self.warning_end = self.warning_reason = None
+        self.clock.stop()
+        if self.token is not None:
+            self.token.set()
+            self.token = None
+        self.armed_event.clear()
+        self.lobby = None
+        if self.lobby_input_pause.is_set():
+            stop = getattr(self.dashboard, "stop_auto_scrap", None)
+            if callable(stop):
+                stop()
+        self.lobby_input_pause.clear()
+        self.overlay.hide()
+        self._cancel_audio()
+        self.status_text = "OFF"
+        if was_active:
+            self.changed.emit()
+
+    def _voice(self, event):
+        token = self.token
+
+        def render():
+            try:
+                from .lobby_audio import render_alert
+
+                clip = render_alert(event)
+            except (OSError, ValueError):
+                clip = None
+            if token is not None and not token.is_set():
+                self.voice_ready.emit(token, event, clip)
+
+        threading.Thread(target=render, name="TimedShutdownVoice", daemon=True).start()
+
+    def _play_voice(self, token, event, clip):
+        if token is not self.token or not self.active:
+            return
+
+        def valid():
+            return (
+                token is self.token
+                and self.active
+                and (
+                    self.warning_reason == "lobby"
+                    if event == "recognised"
+                    else self.lobby and self.lobby.warned and self.warning_reason is None
+                )
+            )
+
+        if valid():
+            audio().enqueue("timed-lobby", clip, valid)
+
+    def receive(self, token, result, stamp, error):
+        if token is not self.token or not self.active:
+            return
+        now = time.monotonic()
+        if error or now - stamp > 2:
+            return
+        if not isinstance(result, BalanceScan):
+            return
+        self.bounds = result.game_bounds
+        scan = result.lobby or LobbyScan()
+        self.protected = scan.protected
+        if self.lobby.last is not None and stamp <= self.lobby.last:
+            return
+        has_balance = result.result is not None
+        if has_balance and self.warning_reason != "timer":
+            self.lobby_input_pause.clear()
+        elif scan.valid_frame and scan.recognised and self.lobby.play_seen:
+            self.lobby_input_pause.set()
+        was_warning = self.lobby.deadline is not None
+        event = self.lobby.observe(has_balance, scan, stamp)
+        if was_warning and self.lobby.deadline is None and self.warning_reason == "lobby":
+            self._clear_warning()
+        if event == "recognised" and self.warning_reason is None:
+            self._begin_warning("lobby", now)
+            self.lobby.deadline = self.warning_end
+            self._voice(event)
+        elif event == "not_detected" and self.warning_reason is None:
+            self._voice(event)
+        # LobbyGuard's "shutdown" event is not itself sufficient: the GUI
+        # countdown, fresh lobby state and visible cancel UI must also pass.
+        self.tick()
+
+    def _clear_warning(self):
+        self.warning_end = self.warning_reason = None
+        self.overlay.hide()
+        self._cancel_audio()
+
+    def _begin_warning(self, reason, now):
+        self.warning_reason = reason
+        self.warning_end = now + WARNING_SECONDS
+        self.lobby_input_pause.set()
+        if reason == "timer":
+            self._cancel_audio()
+            audio().enqueue(
+                "timed-expiry", None, lambda: self.active and self.warning_reason == "timer"
+            )
+        QApplication.alert(self.dashboard, 60000)
+
+    def _show_warning(self, seconds):
+        lobby = self.warning_reason == "lobby"
+        protected = self.protected
+        watch = getattr(self.dashboard, "droid_alert", None)
+        if watch is not None:
+            try:
+                from .droid_alert import WATCH_MARGIN
+
+                protected = tuple(protected) + watch_protection(
+                    self.bounds, watch.saved_target(), WATCH_MARGIN
+                )
+            except (AttributeError, RuntimeError, ValueError):
+                pass
+        shown = self.overlay.present(seconds, lobby, self.bounds, protected)
+        self.overlay.reason.setText(tr("LOBBY MENU RECOGNISED") if lobby else _shutdown_text(8))
+        if not shown:
+            screen = self.dashboard.screen() or QApplication.primaryScreen()
+            if screen is None:
+                return False
+            self.overlay.adjustSize()
+            self.overlay.move(screen.availableGeometry().center() - self.overlay.rect().center())
+            self.overlay.show()
+        return self.overlay.isVisible()
+
+    def tick(self):
+        if not self.active:
+            return
+        now = time.monotonic()
+        gap = now - self.last_tick if self.last_tick is not None else 0
+        self.last_tick = now
+        if self.warning_reason == "lobby" and (
+            not self.lobby
+            or self.lobby.last is None
+            or now - self.lobby.last > MAX_GAP
+            or self.lobby.deadline is None
+        ):
+            self._clear_warning()
+        if self.warning_reason is None and now >= self.end:
+            self._begin_warning("timer", now)
+        previous_status = self.status_text
+        if self.warning_end is not None:
+            self.lobby_input_pause.set()
+            # A stalled/suspended GUI must show a fresh warning, not shut down
+            # immediately on resume.
+            if gap > 5:
+                self.warning_end = now + WARNING_SECONDS
+                if self.warning_reason == "lobby":
+                    self.lobby.deadline = self.warning_end
+                    self.lobby.fired = False
+            seconds = max(0, math.ceil(self.warning_end - now))
+            visible = self._show_warning(seconds)
+            self.status_text = _shutdown_text(9, seconds)
+            if not visible:
+                self.warning_end = now + WARNING_SECONDS
+                if self.warning_reason == "lobby":
+                    self.lobby.deadline = self.warning_end
+                    self.lobby.fired = False
+            elif seconds == 0:
+                self.cancel()
+                self.dashboard.stop()
+                try:
+                    request_shutdown()
+                except (OSError, RuntimeError, subprocess.SubprocessError):
+                    self.status_text = _shutdown_text(10)
+                    self.changed.emit()
+                return
+        else:
+            self.status_text = _shutdown_text(4, _shutdown_duration(self.end - now))
+        if self.active and self.status_text != previous_status:
+            self.changed.emit()
+
+
+def _shutdown_duration(seconds):
+    seconds = max(0, math.ceil(seconds))
+    days, rem = divmod(seconds, 86400)
+    hours, rem = divmod(rem, 3600)
+    mins, secs = divmod(rem, 60)
+    parts = []
+    if days:
+        parts.append(f"{days}d")
+    if hours:
+        parts.append(f"{hours}hr")
+    if mins:
+        parts.append(f"{mins}m")
+    if not days and not hours:
+        parts.append(f"{secs}s")
+    return " ".join(parts) or "0s"
+
+
+class ShutdownTimerChoice(QFrame):
+    def __init__(self, controller, parent):
+        super().__init__(parent)
+        self.controller = controller
+        self.setObjectName("shutdownChoice")
+        self.setStyleSheet(
+            "QFrame#shutdownChoice {background:#251922;border:1px solid #784055;border-radius:6px;}"
+        )
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(14, 10, 16, 10)
+        layout.setSpacing(7)
+        row = QHBoxLayout()
+        title = QLabel(_shutdown_text(0))
+        title.setObjectName("choiceTitle")
+        row.addWidget(title)
+        row.addStretch(1)
+        self.switch = TimerSwitch("Shutdown timer", self)
+        row.addWidget(self.switch)
+        layout.addLayout(row)
+        fields = QHBoxLayout()
+        fields.setSpacing(8)
+        self.boxes = []
+        for text, value, cap in zip(
+            (_shutdown_text(1), _shutdown_text(2), _shutdown_text(3)),
+            controller.duration,
+            (30, 23, 59),
+        ):
+            col = QVBoxLayout()
+            col.setSpacing(3)
+            caption = QLabel(tr(text))
+            caption.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            col.addWidget(caption)
+            spin = QLineEdit(str(value))
+            spin.setValidator(QIntValidator(0, cap, spin))
+            spin.setMaxLength(2)
+            spin.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            spin.setAccessibleName(text)
+            spin.setFixedHeight(36)
+            spin.setStyleSheet(
+                "QLineEdit { background:#171820;color:#fff6f8;border:1px solid #675260;border-radius:4px;padding:3px;font:bold 16px Consolas;} QLineEdit:read-only {color:#e2d1d8;}"
+            )
+            col.addWidget(spin)
+            fields.addLayout(col, 1)
+            self.boxes.append(spin)
+        layout.addLayout(fields)
+        layout.addSpacing(5)
+        self.state = QLabel()
+        self.state.setStyleSheet("color:#68e1a1;font:bold 13px Segoe UI;")
+        self.state.setWordWrap(True)
+        self.state.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.state.setMinimumHeight(25)
+        self.state.setContentsMargins(0, 4, 0, 0)
+        layout.addWidget(self.state)
+        note = QLabel(_shutdown_text(5))
+        note.setWordWrap(True)
+        note.setStyleSheet("color:#dcb77f;font:12px Segoe UI;")
+        note.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(note)
+        self.switch.toggled.connect(self.toggle)
+        for spin in self.boxes:
+            spin.textChanged.connect(self._store_duration)
+        controller.changed.connect(self.refresh)
+        self.refresh()
+
+    def _store_duration(self, *_):
+        if not self.controller.active:
+            self.controller.duration = tuple(int(spin.text() or 0) for spin in self.boxes)
+
+    def toggle(self, enabled):
+        if enabled:
+            self.controller.arm(*(int(spin.text() or 0) for spin in self.boxes))
+        else:
+            self.controller.cancel()
+        self.refresh()
+
+    def refresh(self):
+        active = self.controller.active
+        with QSignalBlocker(self.switch):
+            self.switch.setChecked(active)
+        for box in self.boxes:
+            box.setReadOnly(active)
+        self.state.setText(tr(self.controller.status_text))
+
+
 class TimerMenu(QObject):
     ready_read = Signal(object, object, float, str)
     reading = Signal(object, object, float, str)
@@ -129,6 +585,8 @@ class TimerMenu(QObject):
     def __init__(self, window, drops):
         super().__init__(window)
         self.window, self.drops = window, drops
+        self.timed_shutdown = TimedShutdown(window, self)
+        self.timed_shutdown.changed.connect(self._timed_status)
         self.settings = window.settings
         self.enabled = str(self.settings.value("worldMission/enabled", False)).lower() in (
             "true",
@@ -157,6 +615,14 @@ class TimerMenu(QObject):
         if self.enabled:
             self.start()
 
+    def _timed_status(self):
+        self.window.stop_btn.setEnabled(
+            self.window.running
+            or self.timed_shutdown.active
+            or self.window.credit_dialog.target is not None
+        )
+        self.status()
+
     def status(self):
         active = []
         if self.drops.enabled:
@@ -165,6 +631,19 @@ class TimerMenu(QObject):
             active.append("MISSION")
         if self.rebirth:
             active.append("REBIRTH")
+        if self.timed_shutdown.active:
+            from .locale import current_language
+
+            active.append(
+                {
+                    "en": "SHUTDOWN",
+                    "es": "APAGADO",
+                    "fr": "ARRÊT",
+                    "de": "ABSCHALTEN",
+                    "pt-BR": "DESLIGAR",
+                    "it": "SPEGNI",
+                }.get(current_language(), "SHUTDOWN")
+            )
         self.window.timer_status.setText(tr(" + ".join(active) if active else "TIMERS/ALERTS OFF"))
         self.window.timer_status.setToolTip(
             tr(
@@ -181,6 +660,10 @@ class TimerMenu(QObject):
                 + (self.ready_text if self.rebirth else "Off")
             )
         )
+        if self.timed_shutdown.active:
+            self.window.timer_status.setToolTip(
+                self.window.timer_status.toolTip() + "\n" + tr(self.timed_shutdown.status_text)
+            )
         if self.home:
             self.rebirth_button.set_state(self.rebirth)
             self.mission_button.set_state(self.enabled, countdown_text(self.threshold))
@@ -449,9 +932,12 @@ class TimerMenu(QObject):
         ):
             button.switch.toggled.connect(handler)
             layout.addWidget(button)
+        shutdown = ShutdownTimerChoice(self.timed_shutdown, dlg)
+        layout.addWidget(shutdown)
         close = QPushButton(tr("Close"))
         close.clicked.connect(dlg.accept)
         layout.addWidget(close, 0, Qt.AlignmentFlag.AlignRight)
+        fit_dialog_height(dlg)
         self.status()
         self.update_watch_status()
 
@@ -543,6 +1029,7 @@ class TimerMenu(QObject):
         finish(dlg.exec())
 
     def close(self):
+        self.timed_shutdown.cancel()
         self.stop()
         self.stop_ready()
         for key in ("mission", "preview", "credit"):

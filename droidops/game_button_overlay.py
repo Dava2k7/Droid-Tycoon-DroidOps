@@ -333,6 +333,26 @@ def screen_for_game(hwnd):
     return None
 
 
+def proportional_dock_scale(bounds, requested_scale, dpr, base_height):
+    """Physical game viewport size, independent of Windows display scaling.
+
+    100% reproduces the approved 3840x2160 / 150% DPI layout. The uniform
+    reference is 2560x1440 logical pixels; fit both axes to preserve artwork
+    aspect on 16:10, ultrawide, portrait and windowed displays.
+    """
+    width = max(1, bounds[2] - bounds[0])
+    height = max(1, bounds[3] - bounds[1])
+    dpr = max(1.0, float(dpr))
+    factor = min(width / 2560.0, height / 1440.0)
+    desired = requested_scale * factor / dpr
+    # Keep extreme manual scales inside the actual viewport.
+    fit = min(
+        100 * max(1, width - 18) / (142 * dpr),
+        100 * max(1, height - 18) / (max(1, base_height) * dpr),
+    )
+    return max(1.0, round(min(desired, fit), 3))
+
+
 def _position_span(bounds, size):
     left, top, right, bottom = bounds
     width, height = size
@@ -413,6 +433,35 @@ STATUS_BOXES = (
 )
 
 
+def credit_countdown_status(dialog, now=None):
+    """Read-only status; never starts, stops or approves a target."""
+    now = time.monotonic() if now is None else now
+    target = getattr(dialog, "target", None) or getattr(dialog, "alert_goal", None)
+    if target is None:
+        return "OFF"
+    forecast = getattr(dialog, "forecast", None)
+    if forecast is None:
+        return "ON"
+    state, _, balance, rate = forecast.estimate(now)
+    if balance is not None and balance >= target.goal:
+        return "DONE"
+    if state != "ready" or not rate or not forecast.samples:
+        return "..."
+    seconds = math.ceil((target.goal - balance) / rate - max(0, now - forecast.samples[-1][0]))
+    if seconds <= 0:
+        return "..."
+    if seconds <= 60:
+        return f"{seconds}s"
+    minutes = math.ceil(seconds / 60)
+    hours, mins = divmod(minutes, 60)
+    if not hours:
+        return f"{minutes}m"
+    if hours >= 24:
+        days, hours = divmod(hours, 24)
+        return f"{days}d {hours}hr" if hours else f"{days}d"
+    return f"{hours}hr {mins}m" if mins else f"{hours}hr"
+
+
 class FittedStatusLabel(QLabel):
     """Draw the font at its requested visual size even on Windows font fallbacks.
 
@@ -490,6 +539,33 @@ def load_overlay_brand():
     return result
 
 
+def timed_shutdown_readout(controller, now=None):
+    """Read-only presentation of the existing explicitly armed shutdown timer."""
+    if controller is None or not getattr(controller, "active", False):
+        return "", ""
+    deadline = getattr(controller, "warning_end", None)
+    if deadline is None:
+        deadline = getattr(controller, "end", None)
+    if deadline is None:
+        return "", ""
+    remaining = max(0, math.ceil(deadline - (time.monotonic() if now is None else now)))
+    days, remaining = divmod(remaining, 86400)
+    hours, remaining = divmod(remaining, 3600)
+    minutes, seconds = divmod(remaining, 60)
+    title = {
+        "en": "SHUTDOWN IN",
+        "es": "APAGADO EN",
+        "fr": "ARRÊT DANS",
+        "de": "HERUNTERFAHREN IN",
+        "pt-BR": "DESLIGAR EM",
+        "it": "SPEGNI TRA",
+    }
+    day = {"en": "d", "es": "d", "fr": "j", "de": "T", "pt-BR": "d", "it": "g"}
+    lang = current_language()
+    prefix = f"{days}{day.get(lang, 'd')} " if days else ""
+    return title.get(lang, title["en"]), f"{prefix}{hours:02d}:{minutes:02d}:{seconds:02d}"
+
+
 class OverlayMascot(QWidget):
     """Animated mascot; title only receives clicks when the overlay is interactive."""
 
@@ -515,6 +591,7 @@ class OverlayMascot(QWidget):
         self._cache_key = None
         self._start = time.monotonic()
         self._reveal_start = None
+        self.shutdown_readout = ("", "")
         self._timer = QTimer(self)
         self._timer.setInterval(self.interval_ms)
         self._timer.timeout.connect(self.update)
@@ -533,7 +610,7 @@ class OverlayMascot(QWidget):
 
     def fit(self, scale):
         f = scale / 100
-        self.setFixedSize(max(70, round(142 * f)), max(44, round(self.base_height * f)))
+        self.setFixedSize(max(1, round(142 * f)), max(1, round(self.base_height * f)))
         # Only the title area is a click target, not the face or F7 reminder.
         self.logo_button.setFixedSize(
             round(self.width() * 0.88), max(9, round(self.height() * 0.17))
@@ -543,6 +620,49 @@ class OverlayMascot(QWidget):
         )
         self._cache_key = None
         self.update()
+
+    def set_shutdown_readout(self, readout):
+        if readout != self.shutdown_readout:
+            self.shutdown_readout = readout
+            self.update()
+
+    def _paint_shutdown_readout(self, painter):
+        caption, value = self.shutdown_readout
+        if not value:
+            return
+        for text, y, size, color in (
+            (caption, 125.4, 11, "#fff4e9"),
+            (value, 145.3, 18, "#ffcf87"),
+        ):
+            font = QFont("Bahnschrift")
+            font.setBold(True)
+            font.setPixelSize(size)
+            path = QPainterPath()
+            path.addText(0, 0, font, text)
+            bounds = path.boundingRect()
+            # Scale long translated labels and multi-day values without changing the centre.
+            if bounds.width() > 113:
+                from PySide6.QtGui import QTransform
+
+                transform = QTransform()
+                transform.scale(113 / bounds.width(), 113 / bounds.width())
+                path = transform.map(path)
+                bounds = path.boundingRect()
+            path.translate(-bounds.center().x(), y - bounds.center().y())
+            painter.setBrush(QColor(0, 0, 0, 220))
+            painter.setPen(
+                QPen(
+                    QColor(9, 5, 8, 230),
+                    4,
+                    Qt.PenStyle.SolidLine,
+                    Qt.PenCapStyle.RoundCap,
+                    Qt.PenJoinStyle.RoundJoin,
+                )
+            )
+            painter.drawPath(path)
+            painter.setBrush(QColor(color))
+            painter.setPen(QPen(QColor("#6f1824"), 0.6))
+            painter.drawPath(path)
 
     def set_interactive(self, enabled):
         enabled = bool(enabled and self.brand)
@@ -723,6 +843,7 @@ class OverlayMascot(QWidget):
         painter.scale(0.95, 1)
         self._paint_brand(painter, "subtitle", t, 1, gold=True, animated=False)
         painter.restore()
+        self._paint_shutdown_readout(painter)
         painter.end()
 
 
@@ -745,16 +866,16 @@ class OverlayFocusHint(QWidget):
 
     def fit(self, scale):
         f = scale / 100
-        width = max(70, round(142 * f))
-        height = max(15, round(self.base_height * f))
+        width = max(1, round(142 * f))
+        height = max(2, round(self.base_height * f))
         self.setFixedSize(width, height)
-        split = max(6, round(height * 0.48))
+        split = max(1, round(height * 0.48))
         self.press.setGeometry(0, 0, width, split)
         self.keys.setGeometry(0, split, width, height - split)
         for label, size in ((self.press, 10), (self.keys, 10)):
             font = QFont("Segoe UI")
             font.setBold(True)
-            font.setPixelSize(max(5, round(size * f)))
+            font.setPixelSize(max(2, round(size * f)))
             label.setFont(font)
             label.setStyleSheet(
                 f"font-family:'Segoe UI';font-size:{font.pixelSize()}px;font-weight:700;"
@@ -803,33 +924,47 @@ class OverlayStatusBox(QFrame):
     def fit(self, scale):
         f = scale / 100
         base_width = 110 if self.stacked else 124
-        width = min(max(70, round(142 * f)) - 4, max(85, round(base_width * f)))
-        height = max(14, round(self.base_height * f))
+        width = max(1, min(round(142 * f) - max(1, round(4 * f)), round(base_width * f)))
+        height = max(5 if self.stacked else 3, round(self.base_height * f))
         self.setFixedSize(width, height)
-        margin = max(2, round(4 * f))
+        margin = max(1, round(4 * f))
         spacing = max(1, round(f))
         # Fixed child geometry prevents the global stylesheet and native font
         # size hints from pushing the status column outside its compact badge.
-        inset = margin + 1
+        inset = margin + max(1, round(f))
         inner_width = max(1, width - 2 * inset)
-        inner_height = max(1, height - 4)
+        vertical_inset = min(
+            max(1, round(2 * f)), max(1, (height - (3 if self.stacked else 1)) // 2)
+        )
+        inner_height = max(1, height - 2 * vertical_inset)
         title_font = QFont("Segoe UI")
         title_font.setBold(True)
-        title_font.setPixelSize(max(5, round((9 if self.stacked else 8.5) * f)))
+        title_font.setPixelSize(max(2, round((9 if self.stacked else 8.5) * f)))
         value_font = QFont("Segoe UI")
         value_font.setBold(True)
-        value_font.setPixelSize(max(5, round((7 if self.stacked else 8.5) * f)))
+        value_font.setPixelSize(max(2, round((7 if self.stacked else 8.5) * f)))
         if not self.stacked:
             # Reserve an identical, centred ON/OFF column for every timer.
-            status_width = max(16, round(22 * f))
+            status_width = max(2, round(22 * f))
             title_width = max(1, inner_width - status_width - spacing)
-            self.title.setGeometry(inset, 2, title_width, inner_height)
-            self.value.setGeometry(inset + title_width + spacing, 2, status_width, inner_height)
+            value_x = inset + title_width + spacing
+            if self.name == "CREDIT TARGET":
+                extra = max(0, min(inset - 1, title_width - 1, round(8 * f)))
+                self.title.setGeometry(inset, vertical_inset, title_width - extra, inner_height)
+                self.value.setGeometry(
+                    value_x - extra, vertical_inset, status_width + 2 * extra, inner_height
+                )
+            else:
+                self.title.setGeometry(inset, vertical_inset, title_width, inner_height)
+                self.value.setGeometry(value_x, vertical_inset, status_width, inner_height)
         else:
-            status_height = max(6, round(9 * f))
+            spacing = min(spacing, max(1, inner_height - 2))
+            status_height = min(max(1, round(9 * f)), max(1, inner_height - spacing - 1))
             title_height = max(1, inner_height - status_height - spacing)
-            self.title.setGeometry(inset, 2, inner_width, title_height)
-            self.value.setGeometry(inset, 2 + title_height + spacing, inner_width, status_height)
+            self.title.setGeometry(inset, vertical_inset, inner_width, title_height)
+            self.value.setGeometry(
+                inset, vertical_inset + title_height + spacing, inner_width, status_height
+            )
         # Explicit local stylesheet sizes are needed because the full DroidOps
         # stylesheet globally sets QWidget fonts to 14px. setFont alone loses
         # to that stylesheet, so the status labels would be cut off in the app.
@@ -937,47 +1072,38 @@ class GameButtonDock(QWidget):
             + 6
         )
         dpr = max(1.0, self.devicePixelRatioF())
-        scale = min(
-            self.scale,
-            int(100 * (bounds[3] - bounds[1] - 18) / (max(1, base_h) * dpr)),
-            int(100 * (bounds[2] - bounds[0] - 18) / (142 * dpr)),
-        )
-        scale = max(40, scale)
+        scale = proportional_dock_scale(bounds, self.scale, dpr, base_h)
         if scale == self.effective_scale:
             return
         self.effective_scale = scale
         f = scale / 100
-        style = STYLE.replace("12px 'Segoe UI'", f"{max(8, round(12 * f))}px 'Segoe UI'")
+        style = STYLE.replace("12px 'Segoe UI'", f"{max(2, round(12 * f))}px 'Segoe UI'")
         style = style.replace("5px 9px", f"{round(5 * f)}px {round(9 * f)}px")
-        style = style.replace("6px", f"{max(3, round(6 * f))}px")
-        self.layout().setSpacing(max(2, round(6 * f)))
+        style = style.replace("6px", f"{max(1, round(6 * f))}px")
+        self.layout().setSpacing(max(1, round(6 * f)))
         self.status_gap.changeSize(
-            0, max(3, round(6 * f)), QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed
+            0, max(1, round(6 * f)), QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed
         )
         self.layout().invalidate()
         for button in self.buttons.values():
             selected_style = style
-            if current_language() != "en":
-                font = QFont("Segoe UI")
-                font.setBold(True)
-                initial_size = max(8, round(12 * f))
-                size = initial_size
-                max_width = max(70, round(142 * f)) - 2 * round(9 * f) - 6
+            font = QFont("Segoe UI")
+            font.setBold(True)
+            initial_size = max(2, round(12 * f))
+            size = initial_size
+            max_width = max(1, round(142 * f) - 2 * round(9 * f) - max(2, round(6 * f)))
+            font.setPixelSize(size)
+            while QFontMetricsF(font, button).horizontalAdvance(
+                button.text()
+            ) > max_width and size > max(2, round(5 * f)):
+                size -= 1
                 font.setPixelSize(size)
-                while (
-                    QFontMetricsF(font, button).horizontalAdvance(button.text()) > max_width
-                    and size > 6
-                ):
-                    size -= 1
-                    font.setPixelSize(size)
-                selected_style = style.replace(
-                    f"{initial_size}px 'Segoe UI'", f"{size}px 'Segoe UI'"
-                )
+            selected_style = style.replace(f"{initial_size}px 'Segoe UI'", f"{size}px 'Segoe UI'")
             button.setStyleSheet(selected_style)
             # Apply the local CSS before fixing dimensions; the main dashboard
             # has a global minimum height which otherwise wins at small scales.
             button.ensurePolished()
-            button.setFixedSize(max(70, round(142 * f)), max(20, round(35 * f)))
+            button.setFixedSize(max(1, round(142 * f)), max(2, round(35 * f)))
         self.mascot.fit(scale)
         self.focus_hint.fit(scale)
         for box in self.status_boxes.values():
@@ -1501,7 +1627,11 @@ class GameButtonOverlay(QObject):
             count_label = getattr(self.main, "count_label", None)
             mode = count_label.text() if count_label is not None else ""
             selected.add("cb23_btn" if mode == tr("CLAIM ATTEMPTS") else "start_btn")
-        if getattr(getattr(self.main, "credit_dialog", None), "target", None) is not None:
+        credit = getattr(self.main, "credit_dialog", None)
+        if (
+            getattr(credit, "target", None) is not None
+            or getattr(credit, "alert_goal", None) is not None
+        ):
             selected.add("credit_btn")
         # Match the dashboard's independent live status indicators. A watcher
         # stays enabled even if its visible capture area is temporarily covered.
@@ -1516,7 +1646,9 @@ class GameButtonOverlay(QObject):
             "drop": bool(getattr(drops, "enabled", False)),
             "mission": bool(getattr(timers, "enabled", False)),
         }
-        if any(values.values()):
+        if any(values.values()) or getattr(
+            getattr(timers, "timed_shutdown", None), "active", False
+        ):
             selected.add("drop_btn")
         footer_state = getattr(self.main, "_watch_footer_state", "").upper()
         if "ERROR" in footer_state:
@@ -1540,6 +1672,9 @@ class GameButtonOverlay(QObject):
                 **{key: "ON" if enabled else "OFF" for key, enabled in values.items()},
                 "watch": watch_status,
             }
+        )
+        self.dock.mascot.set_shutdown_readout(
+            timed_shutdown_readout(getattr(timers, "timed_shutdown", None))
         )
         self.dock.set_active(selected)
 
@@ -1625,12 +1760,11 @@ class GameButtonOverlay(QObject):
             self.bounds = bounds
             credit = getattr(self.main, "credit_dialog", None)
             guard = getattr(credit, "lobby", None)
-            # Do not cover a possible relocated lobby control or the separate
-            # shutdown countdown. Restore the dock once credits resume/cancel.
+            # A lost credit reading is not a lobby. Keep the dock available
+            # during OCR gaps; hide it only for positive lobby evidence or an
+            # actual shutdown countdown, so a false OCR miss cannot strand it.
             checking_lobby = guard is not None and (
-                guard.missing_since is not None
-                or guard.confirmed_since is not None
-                or guard.deadline is not None
+                guard.confirmed_since is not None or guard.deadline is not None
             )
             countdown = getattr(getattr(credit, "target", None), "deadline", None)
             if (

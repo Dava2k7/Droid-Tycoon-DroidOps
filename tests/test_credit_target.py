@@ -55,7 +55,7 @@ class CreditTests(unittest.TestCase):
             credits("1", "Q")
 
     def test_region_tracks_game(self):
-        self.assertEqual(credit_region((-2000, 100, 0, 1100)), (-1976, 884, -1640, 982))
+        self.assertEqual(credit_region((-2000, 100, 0, 1100)), (-1976, 878, -1620, 989))
 
     def test_credit_row_visibility_and_blank_frames(self):
         import numpy as np
@@ -69,9 +69,9 @@ class CreditTests(unittest.TestCase):
         )
         screen.grab.assert_not_called()
         visibility.window_at_centre.side_effect = lambda rect: (
-            5 if 60 <= rect[0] <= 250 and rect[1] == 830 else 99
+            5 if 60 <= rect[0] <= 340 and rect[1] == 830 else 99
         )
-        screen.grab.return_value = np.zeros((98, 336, 4), dtype=np.uint8)
+        screen.grab.return_value = np.zeros((111, 356, 4), dtype=np.uint8)
         self.assertEqual(
             capture_balance(screen, 5, bounds, visibility, None),
             BalanceScan(None, "Blank game capture"),

@@ -4,11 +4,11 @@
 
 DroidOps is my Windows companion app for Droid Tycoon. It brings Droid Watch rarity alerts, Drop Timers, Credit Target, Auto Scrap and the CB-23 mission loop into one desktop window.
 
-**Current version: 1.0.71 · Work In Progress · MIT open source · Windows PC only**
+**Current version: 1.0.72 · Work In Progress · MIT open source · Windows PC only**
 
-**NEW: Six languages** — English · Español · Français · Deutsch · Português (Brasil) · Italiano. [Preview every language on the website](https://dava2k7.github.io/Droid-Tycoon-DroidOps/#languages).
+**Six languages** — English · Español · Français · Deutsch · Português (Brasil) · Italiano. [Preview every language on the website](https://dava2k7.github.io/Droid-Tycoon-DroidOps/#languages).
 
-![Danksy DroidOps 1.0.71 dashboard with English menus](docs/assets/droidops-1.0.71/dashboard-en.png)
+![Danksy DroidOps 1.0.72 dashboard with live credit and shutdown readouts](docs/assets/droidops-1.0.72/dashboard-en.png)
 
 [See the individual feature windows](#screenshots)
 
@@ -22,13 +22,28 @@ If DroidOps has been useful to you, you’re welcome to buy me a pint. Completel
 
 If you like my software and would like a chance to meet the man behind the DroidOps companion app, add me on Epic Games: **亗DムNKラY亗**. [Copy my Epic name on the website](https://dava2k7.github.io/Droid-Tycoon-DroidOps/#meet-danksy).
 
-## New in 1.0.71 — International edition
+## New in 1.0.72 — Credit forecasts & timed shutdown
+
+- **Credit Target:** live gain per minute/hour, estimated time remaining and arrival; set a target for an alert without arming shutdown.
+- **Top credit countdown:** attached directly beneath the drop timer border, following its position; centred at the top independently when drop timers are off.
+- **Shutdown In:** choose days, hours and minutes in Timers/Alerts. The explicitly armed countdown appears on both the dashboard and the Danksy overlay. Timer expiry or a confirmed return to the lobby starts a cancellable 60-second warning.
+- **Display scaling:** proportional overlay sizing across screen resolutions and DPI, plus the refreshed dashboard. Use Fortnite's Windowed Fullscreen (borderless) mode.
+
+![Credit and drop countdowns](docs/assets/droidops-1.0.72/top-credit-overlay.png)
+
+![Shutdown In and Timers/Alerts](docs/assets/droidops-1.0.72/timers-alerts.png)
+
+![Danksy overlay showing the shutdown countdown](docs/assets/droidops-1.0.72/in-game-buttons.png)
+
+[Read the v1.0.72 release notes](docs/RELEASE_NOTES_1.0.72.md).
+
+## International edition support introduced in 1.0.71 — International edition
 
 - **Six languages in one installer:** choose English, Spanish, French, German, Brazilian Portuguese or Italian in Setup.
 - **Localised menus and alerts:** dashboard, overlays, settings and status messages, with bundled offline spoken alerts for all six languages. The original English recordings remain available.
 - **Experimental multilingual Droid Watch OCR:** additional offline language models and variant/rarity vocabulary. Live non-English game recognition has not yet been verified.
 
-![DroidOps 1.0.71 German dashboard](docs/assets/droidops-1.0.71/dashboard-de.png)
+![DroidOps 1.0.72 German dashboard](docs/assets/droidops-1.0.72/dashboard-de.png)
 
 [See all six languages in the interactive gallery](https://dava2k7.github.io/Droid-Tycoon-DroidOps/#languages).
 
@@ -58,7 +73,7 @@ If you like my software and would like a chance to meet the man behind the Droid
 
 ## Download and install
 
-Open this repository's **Releases** section and download **[Danksy_DroidOps_1.0.71_Windows_Setup.exe](https://github.com/Dava2k7/Droid-Tycoon-DroidOps/releases/tag/v1.0.71)** from the release assets. Run it, select your language in Setup, and restart Windows if prompted. Then open DroidOps from the desktop or Start menu.
+Open this repository's **Releases** section and download **[Danksy_DroidOps_1.0.72_Windows_Setup.exe](https://github.com/Dava2k7/Droid-Tycoon-DroidOps/releases/tag/v1.0.72)** from the release assets. Run it, select your language in Setup, and restart Windows if prompted. Then open DroidOps from the desktop or Start menu.
 
 The Windows Setup installer includes all required components, voices, alarms and artwork.
 
@@ -71,7 +86,7 @@ GitHub's **Source code** downloads are for the source project. Choose the **Wind
 - **In-game Overlays:** adjustable, lockable quick-access buttons and adjacent pop-ups over the Fortnite window.
 - **Droid Watch:** monitor a selected Sandcrawler notification area with quicker screen capture and announce the exact variant and rarity you have ticked in the bundled voice selected during installation (Courtney in English).
 - **Drop Timers:** watch the scheduled Kyber, Mythic and Stellar countdowns, even when Fortnite is out of focus. Enable optional one-minute voice reminders in your installed language for each drop.
-- **Credit Target:** preview your displayed balance and set a credit goal, with optional forced PC shutdown and a cancellable 60-second warning, including recognised lobby returns while armed.
+- **Credit Target:** preview your displayed balance, estimated gain rate and arrival, set an alert-only goal, or explicitly arm an optional forced PC shutdown and a cancellable 60-second warning, including recognised lobby returns while armed.
 - **Auto Scrap:** repeat a selected controller input with saved interval and pulse settings. The Playtime Reward check pauses optional nudges when a claim is available or the timer can't be read.
 - **CB-23 Loop:** run the saved mission sequence, with adjustable camera timing and a separate left-turn test.
 - **SRB Path/Fusion:** browse six cycle paths and the fusion recipe guide in independent windows with fit, zoom and drag-to-pan controls.
@@ -84,7 +99,7 @@ GitHub's **Source code** downloads are for the source project. Choose the **Wind
 
 ## Screenshots
 
-The 1.0.71 dashboard and translated interface gallery are shown above. Representative unchanged feature screenshots are from 1.0.69 and 1.0.70. Actual Qt interface, rendered in an isolated test environment with no game running. Windows fonts and window borders may differ.
+The 1.0.72 dashboard and translated interface gallery are shown above. Representative unchanged feature screenshots are from 1.0.69 and 1.0.70. Actual Qt interface, rendered with example credit balances and timers in an isolated test environment with no game running. Windows fonts and window borders may differ.
 
 ### In-game Overlays
 
@@ -96,9 +111,9 @@ The 1.0.71 dashboard and translated interface gallery are shown above. Represent
 
 ### Timers/Alerts
 
-Open any of the four tools' settings by clicking its row. The green/grey switch on the right enables or disables it directly.
+Open any tool's settings by clicking its row. The green/grey switch on the right enables or disables it directly.
 
-![DroidOps 1.0.69: Timers/Alerts](docs/assets/droidops-1.0.69/timers-alerts.png)
+![DroidOps 1.0.72: Timers/Alerts](docs/assets/droidops-1.0.72/timers-alerts.png)
 
 ### Droid Drop Timer
 
@@ -130,7 +145,7 @@ Choose the variants and rarities to announce, and test the voice and alarm.
 
 Set the credit target and its unit. PC shutdown stays off until explicitly armed.
 
-![DroidOps 1.0.69: Credit Target](docs/assets/droidops-1.0.69/credit-target.png)
+![DroidOps 1.0.72: Credit Target](docs/assets/droidops-1.0.72/credit-target.png)
 
 ### Auto Scrap
 
@@ -204,7 +219,7 @@ Open a feature for the steps. See the [full user guide](docs/USER_GUIDE.md) for 
 <li>Shutdown is off by default. Save your work before arming it. A qualifying balance starts a cancellable 60-second warning after three matching or higher readings. Use <strong>Cancel shutdown</strong> to disarm it without stopping Auto Scrap.</li>
 </ol>
 
-<p><a href="docs/assets/droidops-1.0.69/credit-target.png">Credit Target screenshot</a></p>
+<p><a href="docs/assets/droidops-1.0.72/credit-target.png">Credit Target screenshot</a></p>
 
 </details>
 
@@ -292,7 +307,7 @@ Drop Timers adds an optional click-through countdown strip for Kyber, Mythic and
 - **Credit Target:** Preview the on-screen credit balance and set a target in whole credits, K, M, B, T, Qa or Qt. No controller connection is needed. Optional PC shutdown is off by default; if explicitly armed, it gives a cancellable 60-second countdown when repeated readings meet the target. Save your work before arming it. It reads the rounded balance shown by the game, not hidden digits.
 - **Auto Scrap Playtime Reward check:** Optional nudges now pause if the reward is ready to claim or the timer can't be read. Claiming the reward is manual.
 
-![Credit Target waiting for the game with shutdown off](docs/assets/droidops-1.0.69/credit-target.png)
+![Credit Target waiting for the game with shutdown off](docs/assets/droidops-1.0.72/credit-target.png)
 
 [1.0.55 release notes](docs/RELEASE_NOTES_1.0.55.md)
 

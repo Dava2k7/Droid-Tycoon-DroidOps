@@ -2,7 +2,7 @@
 
 ## Installation
 
-1. Download **Danksy_DroidOps_1.0.71_Windows_Setup.exe** from the [GitHub release assets](https://github.com/Dava2k7/Droid-Tycoon-DroidOps/releases/tag/v1.0.71) on your 64-bit Windows 10 or Windows 11 PC.
+1. Download **Danksy_DroidOps_1.0.72_Windows_Setup.exe** from the [GitHub release assets](https://github.com/Dava2k7/Droid-Tycoon-DroidOps/releases/tag/v1.0.72) on your 64-bit Windows 10 or Windows 11 PC.
 2. Close DroidOps if it is running. Run Setup, choose the app language, allow the Windows administrator prompt and select the installation folder.
 3. Setup includes the required components and installs the bundled virtual Xbox controller driver if it is missing. Restart Windows if asked.
 4. Open **Danksy DroidOps** from the desktop or Start menu. Click **Connect** to create the virtual controller.
@@ -139,3 +139,8 @@ the horizontal offset and distance below the top in Drop Timers. The schedule,
 position and on/off preference are remembered. The overlay is click-through
 and does not send any input to Fortnite. Use the main DroidOps button to change
 settings. Borderless/windowed Fortnite is recommended.
+
+
+## Credit forecast and timed shutdown (1.0.72)
+
+Open **Credit Target** and verify the live balance. Enter a target to see a measured rate and estimated arrival. Select **Set target (alert only)** to get a spoken notification without shutdown. The active credit countdown is attached below the drop timers, or sits top centre when drop timers are off. Under **Timers/Alerts**, enter Days, Hours and Minutes in **Shutdown in** and explicitly enable its toggle to arm a separate shutdown timer. A confirmed lobby return or timer expiry starts a 60-second cancellable warning. Save your work; F8 cancels. An estimated credit arrival does not itself trigger any shutdown.

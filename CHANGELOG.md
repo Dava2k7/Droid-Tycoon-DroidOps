@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.72
+
+- Live credit earning rate, remaining time and 12-hour estimated arrival; alert-only target mode and wider Qa/Qt credit reader.
+- Credit Target countdown docks beneath the drop timers or returns to the top centre when they are disabled.
+- Session-only timed shutdown with confirmed lobby protection and cancellable warning; countdown shown while armed.
+- Resolution-proportional overlay and refreshed dashboard layout.
+
 ## 1.0.71
 
 - Select English, Spanish, French, German, Brazilian Portuguese or Italian during installation.
