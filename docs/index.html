@@ -184,6 +184,18 @@
     .creator-actions small{font-size:12px;color:var(--muted)}
     @media(max-width:780px){.creator-card{grid-template-columns:1fr}}
     @media(max-width:380px){.creator-copy{flex-direction:column}}
+
+    .tester-panel{margin-top:20px;border:1px solid #753244;border-radius:8px;background:linear-gradient(135deg,#261521,#111017 70%);padding:24px;box-shadow:0 8px 24px #0004;scroll-margin-top:100px}
+    .tester-panel summary{cursor:pointer;list-style:none;font-size:19px;font-weight:800;color:#ffe3eb;display:flex;align-items:center;justify-content:space-between;gap:12px}
+    .tester-panel summary::-webkit-details-marker{display:none}.tester-panel summary::after{content:'+';color:#ff8398;font-size:26px}.tester-panel[open] summary::after{content:'−'}
+    .tester-panel p{color:#d6c2cc;font-size:13px;line-height:1.6;margin:10px 0 16px}
+    .tester-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+    .tester-field{min-width:0;display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:700;color:#ffdbe5}
+    .tester-field select,.tester-field textarea{min-width:0;width:100%;font:inherit;color:#fff1f6;background:#14131b;border:1px solid #75505f;border-radius:5px;padding:10px;min-height:45px;box-sizing:border-box}
+    .tester-field select:focus,.tester-field textarea:focus,.tester-panel summary:focus-visible{outline:2px solid #ff8398;outline-offset:3px}
+    .tester-notes{grid-column:1/-1}.tester-field textarea{resize:vertical;min-height:80px}.tester-panel .tester-disclosure{font-size:12px;color:#d9bbc6;margin:14px 0 12px}
+    .tester-panel .btn{white-space:normal;max-width:100%;min-height:45px;justify-content:center;text-align:center}
+    @media(max-width:620px){.tester-panel{padding:16px}.tester-grid{grid-template-columns:minmax(0,1fr)}.tester-panel .btn{width:100%}}
   </style>
 </head>
 <body>
@@ -275,6 +287,23 @@
             <a class="btn btn-primary release-link" href="https://github.com/Dava2k7/Droid-Tycoon-DroidOps/releases/latest" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true"><use href="#icon-download"/></svg> Download for Windows</a>
           </div>
         </div>
+        <details class="tester-panel" id="tester-feedback" lang="en">
+          <summary id="tester-title"><span data-t="0">Help test DroidOps</span></summary>
+          <p data-t="1">Tried DroidOps in your language? Tell Danksy what works and what needs improving.</p>
+          <form id="tester-form">
+            <div class="tester-grid">
+              <label class="tester-field"><span data-t="2">Feedback language</span><select id="tester-language"><option value="en">English</option><option value="es">Español</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="pt-BR">Português (Brasil)</option><option value="it">Italiano</option></select></label>
+              <label class="tester-field"><span data-t="3">DroidOps language</span><select id="tester-app-language"><option value="en">English</option><option value="es">Español</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="pt-BR">Português (Brasil)</option><option value="it">Italiano</option></select></label>
+              <label class="tester-field"><span data-t="4">Fortnite language</span><select id="tester-game-language"><option value="same" data-t="18">Same as DroidOps</option><option value="en">English</option><option value="es">Español</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="pt-BR">Português (Brasil)</option><option value="it">Italiano</option><option value="other" data-t="19">Other language</option></select></label>
+              <label class="tester-field"><span data-t="5">Screen resolution</span><select id="tester-resolution" required><option value="" data-t="16">Choose a resolution</option><option>1280 × 720</option><option>1920 × 1080</option><option>2560 × 1440</option><option>3440 × 1440</option><option>3840 × 2160</option><option value="other" data-t="17">Other / not sure</option></select></label>
+              <label class="tester-field"><span data-t="6">Did Droid Watch alerts work?</span><select id="tester-result" required><option value="" data-t="7">Choose a result</option><option value="worked" data-t="8">Worked correctly</option><option value="partial" data-t="9">Some alerts missed or incorrect</option><option value="failed" data-t="10">Did not work</option><option value="not-tested" data-t="11">Not tested yet</option></select></label>
+              <label class="tester-field tester-notes"><span data-t="12">Optional notes</span><textarea id="tester-notes" maxlength="350" placeholder="Tell us what happened (no personal details)." rows="3"></textarea></label>
+            </div>
+            <p class="tester-disclosure" data-t="14">Your report opens a draft public GitHub issue. A GitHub account is required; review it before posting. Do not include personal details.</p>
+            <button type="submit" class="btn btn-primary" data-t="15">Open feedback on GitHub</button>
+          </form>
+        </details>
+
       </div>
     </section>
     <section class="creator-section" id="meet-danksy" aria-labelledby="creator-title">
@@ -575,7 +604,7 @@
       <div class="release-actions"><a class="btn btn-primary release-link" href="https://github.com/Dava2k7/Droid-Tycoon-DroidOps/releases/latest" target="_blank" rel="noopener noreferrer"><svg><use href="#icon-download"/></svg> Get latest version</a><a class="btn btn-outline repo-link" href="https://github.com/Dava2k7/Droid-Tycoon-DroidOps" target="_blank" rel="noopener noreferrer"><svg><use href="#icon-github"/></svg> View on GitHub</a><span class="release-hint">Free community project · Windows PC only</span></div></div>
     </div></section>
   </main>
-  <footer class="footer"><div class="container"><div class="footer-top"><a class="logo" href="#top"><span class="logo-icon"><img src="assets/favicon.png" alt="Droidops icon"></span><span class="logo-copy"><b>DROID TYCOON - DROIDOPS</b><small>BY DANKSY</small></span></a><div class="footer-links"><a href="#languages">Languages</a><a href="#features">Features</a><a href="#video">Video</a><a href="#audio">Audio examples</a><a href="#screenshots">Screenshots</a><a href="#setup">Install guide</a><a href="#faq">FAQs</a><a href="https://paypal.me/Movbuster" target="_blank" rel="noopener noreferrer">Buy me a pint</a><a class="repo-link" href="https://github.com/Dava2k7/Droid-Tycoon-DroidOps" target="_blank" rel="noopener noreferrer">GitHub</a><a href="#top" class="top-link">Back to top <svg><use href="#icon-up"/></svg></a></div></div><div class="footer-bottom"><p>© <span id="year">2026</span> Danksy. Droid Tycoon - Droidops by Danksy.</p><p>Independent fan-made companion tool. Not affiliated with Epic Games, Fortnite, Lucasfilm or the creators of Droid Tycoon.</p></div></div></footer>
+  <footer class="footer"><div class="container"><div class="footer-top"><a class="logo" href="#top"><span class="logo-icon"><img src="assets/favicon.png" alt="Droidops icon"></span><span class="logo-copy"><b>DROID TYCOON - DROIDOPS</b><small>BY DANKSY</small></span></a><div class="footer-links"><a href="#languages">Languages</a><a href="#tester-feedback">Tester feedback</a><a href="#features">Features</a><a href="#video">Video</a><a href="#audio">Audio examples</a><a href="#screenshots">Screenshots</a><a href="#setup">Install guide</a><a href="#faq">FAQs</a><a href="https://paypal.me/Movbuster" target="_blank" rel="noopener noreferrer">Buy me a pint</a><a class="repo-link" href="https://github.com/Dava2k7/Droid-Tycoon-DroidOps" target="_blank" rel="noopener noreferrer">GitHub</a><a href="#top" class="top-link">Back to top <svg><use href="#icon-up"/></svg></a></div></div><div class="footer-bottom"><p>© <span id="year">2026</span> Danksy. Droid Tycoon - Droidops by Danksy.</p><p>Independent fan-made companion tool. Not affiliated with Epic Games, Fortnite, Lucasfilm or the creators of Droid Tycoon.</p></div></div></footer>
   <script>
     (function(){
       'use strict';
@@ -613,6 +642,45 @@
           languageAudio.pause();languageAudio.src='assets/droidops-1.0.71/alert-'+lang+'.mp3';languageAudioCaption.textContent='Hear a Kyber Mythic alert in '+preview.english;
           languageButtons.forEach(function(item){item.setAttribute('aria-pressed',String(item===button))});
         });
+      });
+
+      var testerStrings = {"en": ["Help test DroidOps", "Tried DroidOps in your language? Tell Danksy what works and what needs improving.", "Feedback language", "DroidOps language", "Fortnite language", "Screen resolution", "Did Droid Watch alerts work?", "Choose a result", "Worked correctly", "Some alerts missed or incorrect", "Did not work", "Not tested yet", "Optional notes", "Tell us what happened (no personal details).", "Your report opens a draft public GitHub issue. A GitHub account is required; review it before posting. Do not include personal details.", "Open feedback on GitHub", "Choose a resolution", "Other / not sure", "Same as DroidOps", "Other language"], "es": ["Ayuda a probar DroidOps", "¿Has probado DroidOps en tu idioma? Cuéntale a Danksy qué funciona y qué se puede mejorar.", "Idioma del formulario", "Idioma de DroidOps", "Idioma de Fortnite", "Resolución de pantalla", "¿Funcionaron las alertas de Droid Watch?", "Elige un resultado", "Funcionaron correctamente", "Faltaron alertas o hubo errores", "No funcionaron", "Aún no probado", "Notas opcionales", "Cuéntanos qué pasó (sin datos personales).", "Se abrirá un borrador de incidencia pública en GitHub. Necesitas una cuenta; revísalo antes de publicarlo. No incluyas datos personales.", "Abrir comentarios en GitHub", "Elige la resolución", "Otra / no lo sé", "Igual que DroidOps", "Otro idioma"], "fr": ["Aidez à tester DroidOps", "Vous avez testé DroidOps dans votre langue ? Dites à Danksy ce qui fonctionne et ce qui reste à améliorer.", "Langue du formulaire", "Langue de DroidOps", "Langue de Fortnite", "Résolution de l’écran", "Les alertes Droid Watch ont-elles fonctionné ?", "Choisissez un résultat", "Fonctionnement correct", "Alertes manquées ou incorrectes", "N’ont pas fonctionné", "Pas encore testé", "Notes facultatives", "Décrivez le problème (sans données personnelles).", "Un brouillon public sera ouvert sur GitHub. Un compte GitHub est nécessaire ; relisez-le avant publication. N’incluez pas de données personnelles.", "Ouvrir le retour sur GitHub", "Choisissez la résolution", "Autre / incertain", "Identique à DroidOps", "Autre langue"], "de": ["Hilf beim Testen von DroidOps", "DroidOps in deiner Sprache getestet? Sag Danksy, was funktioniert und was verbessert werden kann.", "Sprache des Formulars", "DroidOps-Sprache", "Fortnite-Sprache", "Bildschirmauflösung", "Haben die Droid Watch-Alarme funktioniert?", "Ergebnis auswählen", "Korrekt funktioniert", "Alarme fehlten oder waren falsch", "Nicht funktioniert", "Noch nicht getestet", "Optionale Hinweise", "Beschreibe, was passiert ist (keine persönlichen Daten).", "Ein öffentlicher GitHub-Issue-Entwurf wird geöffnet. Ein GitHub-Konto ist erforderlich; prüfe ihn vor dem Veröffentlichen. Keine persönlichen Daten eingeben.", "Feedback auf GitHub öffnen", "Auflösung auswählen", "Andere / nicht sicher", "Wie DroidOps", "Andere Sprache"], "pt-BR": ["Ajude a testar o DroidOps", "Testou o DroidOps no seu idioma? Conte ao Danksy o que funciona e o que precisa melhorar.", "Idioma do formulário", "Idioma do DroidOps", "Idioma do Fortnite", "Resolução da tela", "Os alertas do Droid Watch funcionaram?", "Escolha um resultado", "Funcionaram corretamente", "Alguns alertas falharam ou estavam incorretos", "Não funcionaram", "Ainda não testado", "Observações opcionais", "Conte o que aconteceu (sem dados pessoais).", "Um rascunho de issue pública será aberto no GitHub. É necessário ter uma conta; revise antes de publicar. Não inclua dados pessoais.", "Abrir feedback no GitHub", "Escolha a resolução", "Outra / não sei", "Mesmo idioma do DroidOps", "Outro idioma"], "it": ["Aiuta a testare DroidOps", "Hai provato DroidOps nella tua lingua? Racconta a Danksy cosa funziona e cosa si può migliorare.", "Lingua del modulo", "Lingua di DroidOps", "Lingua di Fortnite", "Risoluzione dello schermo", "Gli avvisi di Droid Watch hanno funzionato?", "Scegli un risultato", "Hanno funzionato correttamente", "Avvisi mancanti o errati", "Non hanno funzionato", "Non ancora testato", "Note facoltative", "Descrivi cosa è successo (senza dati personali).", "Si aprirà una bozza di segnalazione pubblica su GitHub. Serve un account GitHub; controllala prima di pubblicarla. Non inserire dati personali.", "Apri il feedback su GitHub", "Scegli la risoluzione", "Altro / non so", "Come DroidOps", "Altra lingua"]};
+      var testerNames = {"en": "English", "es": "Español", "fr": "Français", "de": "Deutsch", "pt-BR": "Português (Brasil)", "it": "Italiano"};
+      var testerPanel=document.getElementById('tester-feedback'), testerLang=document.getElementById('tester-language');
+      var testerApp=document.getElementById('tester-app-language'), testerGame=document.getElementById('tester-game-language');
+      var testerResolution=document.getElementById('tester-resolution'), testerResult=document.getElementById('tester-result'), testerNotes=document.getElementById('tester-notes');
+      function localiseTester(lang){
+        if(!testerStrings[lang])lang='en';
+        testerPanel.lang=lang;testerLang.value=lang;
+        var strings=testerStrings[lang];
+        testerPanel.querySelectorAll('[data-t]').forEach(function(el){el.textContent=strings[Number(el.dataset.t)]});
+        testerNotes.placeholder=strings[13];
+      }
+      testerLang.addEventListener('change',function(){localiseTester(testerLang.value)});
+      languageButtons.forEach(function(button){button.addEventListener('click',function(){localiseTester(button.dataset.lang);testerApp.value=button.dataset.lang})});
+      var browserLang=(navigator.language||'en').toLowerCase();
+      var initialTesterLang=browserLang.startsWith('pt')?'pt-BR':browserLang.split('-')[0];
+      if(!testerStrings[initialTesterLang])initialTesterLang='en';
+      localiseTester(initialTesterLang);testerApp.value=initialTesterLang;
+      function openTesterHash(){if(location.hash==='#tester-feedback')testerPanel.open=true}
+      window.addEventListener('hashchange',openTesterHash);openTesterHash();
+      document.getElementById('tester-form').addEventListener('submit',function(event){
+        event.preventDefault();
+        if(!this.reportValidity())return;
+        var resultNames={'worked':'Worked correctly','partial':'Missed or incorrect alerts','failed':'Did not work','not-tested':'Not tested yet'};
+        var game=testerGame.value==='same'?testerApp.value:testerGame.value;
+        var fields=new URLSearchParams({
+          template:'tester-feedback.yml',
+          title:'DroidOps tester feedback: '+testerNames[testerApp.value],
+          version:'1.0.71',
+          app_language:testerNames[testerApp.value],
+          game_language:testerNames[game]||'Other language',
+          resolution:testerResolution.value==='other'?'Other / unsure':testerResolution.value,
+          alert_result:resultNames[testerResult.value],
+          notes:testerNotes.value.trim()
+        });
+        // User explicitly reviews and posts on GitHub; nothing is posted by this page.
+        window.open('https://github.com/Dava2k7/Droid-Tycoon-DroidOps/issues/new?'+fields.toString(),'_blank','noopener,noreferrer');
       });
       document.getElementById('year').textContent = String(new Date().getFullYear());
       var epicInput=document.getElementById('epic-name');
