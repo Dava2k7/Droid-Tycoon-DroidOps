@@ -77,6 +77,9 @@ Open this repository's **Releases** section and download **[Danksy_DroidOps_1.0.
 
 The Windows Setup installer includes all required components, voices, alarms and artwork.
 
+> [!NOTE]
+> **Windows security notice:** DroidOps is independently developed and its installer is not digitally code-signed. Microsoft Defender SmartScreen may show a "Windows protected your PC" or unrecognised app warning because the installer has not yet established a trusted reputation. The warning alone is not a malware detection. Download only from the [official GitHub release](https://github.com/Dava2k7/Droid-Tycoon-DroidOps/releases/latest), verify the installer SHA-256 against the included SHA256SUMS.txt, and keep Windows security enabled. If antivirus detects a threat or the checksum differs, do not install. [Microsoft explains SmartScreen reputation here](https://learn.microsoft.com/windows/apps/package-and-deploy/smartscreen-reputation).
+
 GitHub's **Source code** downloads are for the source project. Choose the **Windows_Setup.exe** asset to install the program. The previous installer remains available in earlier releases.
 
 **Requirements:** an Intel/AMD 64-bit Windows 10 or Windows 11 PC, administrator access for Setup, and a supported display. **PC only:** Windows on ARM, macOS, Linux, consoles and mobile devices are not supported. The watcher needs the game's notification area to remain visible.
