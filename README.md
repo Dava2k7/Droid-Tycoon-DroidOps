@@ -12,6 +12,11 @@ DroidOps is my Windows companion app for Droid Tycoon. It brings Droid Watch rar
 
 [See the individual feature windows](#screenshots)
 
+**[Watch the v1.0.72 live gameplay showcase](https://youtu.be/B_-HAhSSWVg)**
+
+**Free Droid Tycoon player guides:** [Rare droid alerts](https://dava2k7.github.io/Droid-Tycoon-DroidOps/droid-tycoon-rarity-alerts.html) | [Drop timers](https://dava2k7.github.io/Droid-Tycoon-DroidOps/droid-tycoon-drop-timers.html) | [SRB paths and fusion viewer](https://dava2k7.github.io/Droid-Tycoon-DroidOps/droid-tycoon-srb-path-fusion.html) | [Credit target ETA](https://dava2k7.github.io/Droid-Tycoon-DroidOps/droid-tycoon-credit-target.html).
+
+
 [Watch the 1.0.67 Droid Watch and drop reminders walkthrough on YouTube](https://youtu.be/vO8CQJTOaOc) · [Watch on the website](https://dava2k7.github.io/Droid-Tycoon-DroidOps/#video) · [SRB Path/Fusion walkthrough](https://dava2k7.github.io/Droid-Tycoon-DroidOps/assets/droidops-1.0.60-walkthrough.mp4)
 
 [![Buy me a pint via PayPal](docs/buy-me-a-pint.svg)](https://paypal.me/Movbuster)
