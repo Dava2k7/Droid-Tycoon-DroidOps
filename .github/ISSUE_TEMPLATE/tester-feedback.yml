@@ -10,7 +10,7 @@ body:
     id: version
     attributes:
       label: DroidOps version
-      placeholder: "1.0.72"
+      placeholder: "1.0.73"
     validations:
       required: true
   - type: input

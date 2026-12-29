@@ -99,9 +99,9 @@ jobs:
           compression-level: 0
           if-no-files-found: error
 
-  publish-v72:
-    # Only the explicitly requested v1.0.72 release can publish. Main and other tags remain read-only builds.
-    if: github.repository == 'Dava2k7/Droid-Tycoon-DroidOps' && github.ref == 'refs/tags/v1.0.72'
+  publish-v73:
+    # Only the explicitly requested v1.0.73 release can publish. Main and other tags remain read-only builds.
+    if: github.repository == 'Dava2k7/Droid-Tycoon-DroidOps' && github.ref == 'refs/tags/v1.0.73'
     needs: build
     runs-on: ubuntu-24.04
     permissions:
@@ -120,6 +120,6 @@ jobs:
           set -euo pipefail
           cd release
           sha256sum -c SHA256SUMS.txt
-          test -s Danksy_DroidOps_1.0.72_Windows_Setup.exe
+          test -s Danksy_DroidOps_1.0.73_Windows_Setup.exe
           test -s RELEASE_NOTES.md
-          gh release create v1.0.72 Danksy_DroidOps_1.0.72_Windows_Setup.exe SHA256SUMS.txt --repo "${GITHUB_REPOSITORY}" --verify-tag --latest --title "DroidOps v1.0.72 - Credit forecasts and timed shutdown" --notes-file RELEASE_NOTES.md
+          gh release create v1.0.73 Danksy_DroidOps_1.0.73_Windows_Setup.exe SHA256SUMS.txt --repo "${GITHUB_REPOSITORY}" --verify-tag --latest --title "DroidOps v1.0.73 - Playtime Reward detection fix" --notes-file RELEASE_NOTES.md

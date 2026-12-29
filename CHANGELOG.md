@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.73
+
+- Updated English Playtime Reward layout recognition for blue countdown and grey PLAYER INACTIVE panels.
+- Retained Claim, unreadable-panel and missing-panel safeguards; no changes to other features.
+
 ## 1.0.72
 
 - Live credit earning rate, remaining time and 12-hour estimated arrival; alert-only target mode and wider Qa/Qt credit reader.

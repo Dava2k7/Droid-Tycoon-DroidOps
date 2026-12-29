@@ -4,7 +4,7 @@
 
 DroidOps is my Windows companion app for Droid Tycoon. It brings Droid Watch rarity alerts, Drop Timers, Credit Target, Auto Scrap and the CB-23 mission loop into one desktop window.
 
-**Current version: 1.0.72 · Work In Progress · MIT open source · Windows PC only**
+**Current version: 1.0.73 · Work In Progress · MIT open source · Windows PC only**
 
 **Six languages** — English · Español · Français · Deutsch · Português (Brasil) · Italiano. [Preview every language on the website](https://dava2k7.github.io/Droid-Tycoon-DroidOps/#languages).
 
@@ -26,6 +26,10 @@ If DroidOps has been useful to you, you’re welcome to buy me a pint. Completel
 ## Meet the creator
 
 If you like my software and would like a chance to meet the man behind the DroidOps companion app, add me on Epic Games: **亗DムNKラY亗**. [Copy my Epic name on the website](https://dava2k7.github.io/Droid-Tycoon-DroidOps/#meet-danksy).
+
+## New in 1.0.73 - Playtime Reward layout fix
+
+Improved detection of the current blue countdown and grey PLAYER INACTIVE panels in English Fortnite. Claim and missing-panel safeguards remain unchanged. [Read the patch release notes](docs/RELEASE_NOTES_1.0.73.md).
 
 ## New in 1.0.72 — Credit forecasts & timed shutdown
 
@@ -78,7 +82,7 @@ If you like my software and would like a chance to meet the man behind the Droid
 
 ## Download and install
 
-Open this repository's **Releases** section and download **[Danksy_DroidOps_1.0.72_Windows_Setup.exe](https://github.com/Dava2k7/Droid-Tycoon-DroidOps/releases/tag/v1.0.72)** from the release assets. Run it, select your language in Setup, and restart Windows if prompted. Then open DroidOps from the desktop or Start menu.
+Open this repository's **Releases** section and download **[Danksy_DroidOps_1.0.73_Windows_Setup.exe](https://github.com/Dava2k7/Droid-Tycoon-DroidOps/releases/tag/v1.0.73)** from the release assets. Run it, select your language in Setup, and restart Windows if prompted. Then open DroidOps from the desktop or Start menu.
 
 The Windows Setup installer includes all required components, voices, alarms and artwork.
 

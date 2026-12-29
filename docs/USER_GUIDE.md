@@ -2,7 +2,7 @@
 
 ## Installation
 
-1. Download **Danksy_DroidOps_1.0.72_Windows_Setup.exe** from the [GitHub release assets](https://github.com/Dava2k7/Droid-Tycoon-DroidOps/releases/tag/v1.0.72) on your 64-bit Windows 10 or Windows 11 PC.
+1. Download **Danksy_DroidOps_1.0.73_Windows_Setup.exe** from the [GitHub release assets](https://github.com/Dava2k7/Droid-Tycoon-DroidOps/releases/tag/v1.0.73) on your 64-bit Windows 10 or Windows 11 PC.
 2. Close DroidOps if it is running. Run Setup, choose the app language, allow the Windows administrator prompt and select the installation folder.
 3. Setup includes the required components and installs the bundled virtual Xbox controller driver if it is missing. Restart Windows if asked.
 4. Open **Danksy DroidOps** from the desktop or Start menu. Click **Connect** to create the virtual controller.
@@ -25,7 +25,7 @@ Choose a controller input, then set **Interval / ms** and **Pulse / ms**. Interv
 
 Click the number, type your value and press Enter. Pulse must be shorter than interval. These values are saved between launches. Stop controller automation before changing them. **Test Input** sends one pulse. **Auto Scrap** starts repetition. **Stop** or **F8** stops controller automation.
 
-Auto Scrap checks the lower-left Playtime Reward panel automatically. Once the timer ticks down, the stick can nudge at most once every 15 seconds. **Claim**, zero, a missing panel or an unreadable timer pauses movement only. Auto Scrap continues sending the selected input. Leave the panel visible and claim the reward yourself. A new downward tick enables movement again. Droid Watch does not need to be running.
+Auto Scrap checks the lower-left Playtime Reward panel automatically. Once the timer ticks down, the stick can nudge approximately every 15 seconds. The current grey PLAYER INACTIVE panel is recognised separately; a frozen timer alone is not sufficient. **Claim**, zero, a missing panel or an unreadable timer pauses movement only. Auto Scrap continues sending the selected input. Leave the panel visible and claim the reward yourself. A new downward tick enables movement again. Droid Watch does not need to be running.
 
 ## Credit Target
 
